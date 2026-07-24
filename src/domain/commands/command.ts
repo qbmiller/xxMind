@@ -34,6 +34,11 @@ export type DocumentCommand =
       patch: NodeStyle
     }
   | {
+      type: "root/move"
+      nodeId: string
+      position: { x: number; y: number }
+    }
+  | {
       type: "relation/create-association"
       association: Association
     }
@@ -70,6 +75,16 @@ export function applyDocumentCommand(
         node.style = { ...node.style, ...command.patch }
       }
       return document
+    case "root/move": {
+      const root = document.roots.find(
+        (candidate) => candidate.nodeId === command.nodeId,
+      )
+      if (!root) {
+        throw new Error(`Root ${command.nodeId} does not exist`)
+      }
+      root.position = command.position
+      return document
+    }
     case "relation/create-association":
       requireNode(document, command.association.sourceNodeId)
       requireNode(document, command.association.targetNodeId)

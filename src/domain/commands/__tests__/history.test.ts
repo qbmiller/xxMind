@@ -11,6 +11,7 @@ import {
   reparentNode,
 } from "../nodeCommands"
 import { setNodeStyle } from "../styleCommands"
+import { moveRootTopic } from "../rootCommands"
 import { createDocumentStore } from "../../../state/documentStore"
 
 function createStore() {
@@ -188,6 +189,23 @@ describe("document command history", () => {
     })
     expect(store.getState().document.nodes.child.style).toMatchObject({
       branchStyle: "curve",
+    })
+  })
+
+  it("moves a root topic through an undoable command", () => {
+    const store = createStore()
+
+    store.getState().execute(moveRootTopic("root-1", { x: 460, y: 280 }))
+
+    expect(store.getState().document.roots[0].position).toEqual({
+      x: 460,
+      y: 280,
+    })
+
+    store.getState().undo()
+    expect(store.getState().document.roots[0].position).toEqual({
+      x: 0,
+      y: 0,
     })
   })
 })

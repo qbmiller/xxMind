@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest"
+import { createMindDocument, createMindNode } from "../../../domain/document/factory"
+import type { MindDocument } from "../../../domain/document/types"
+import { layoutMindDocument } from "../elkAdapter"
+
+function documentWithBranches(layout: "right" | "left" | "balanced") {
+  const document = createMindDocument({
+    documentId: "doc-1",
+    rootId: "root-1",
+  })
+  document.roots[0] = {
+    nodeId: "root-1",
+    position: { x: 320, y: 240 },
+    layout,
+  }
+  for (const [order, id] of ["a", "b", "c", "d"].entries()) {
+    document.nodes[id] = createMindNode({
+      id,
+      parentId: "root-1",
+      order,
+      text: id.toUpperCase(),
+    })
+  }
+  return document
+}
+
+describe("ELK mind document layout", () => {
+  it("keeps independent root positions", async () => {
+    const document = documentWithBranches("right")
+    document.nodes["root-2"] = createMindNode({
+      id: "root-2",
+      text: "第二根主题",
+    })
+    document.roots.push({
+      nodeId: "root-2",
+      position: { x: 900, y: 80 },
+      layout: "left",
+    })
+
+    const result = await layoutMindDocument(document)
+
+    expect(result.nodes["root-1"].position).toEqual({ x: 320, y: 240 })
+    expect(result.nodes["root-2"].position).toEqual({ x: 900, y: 80 })
+  })
+
+  it.each([
+    ["right", 1],
+    ["left", -1],
+  ] as const)("places %s branches on the expected side", async (layout, sign) => {
+    const result = await layoutMindDocument(documentWithBranches(layout))
+    const rootX = result.nodes["root-1"].position.x
+
+    for (const childId of ["a", "b", "c", "d"]) {
+      const delta = result.nodes[childId].position.x - rootX
+      expect(Math.sign(delta)).toBe(sign)
+    }
+  })
+
+  it("splits a balanced map across both sides", async () => {
+    const result = await layoutMindDocument(documentWithBranches("balanced"))
+    const rootX = result.nodes["root-1"].position.x
+    const childXs = ["a", "b", "c", "d"].map(
+      (id) => result.nodes[id].position.x,
+    )
+
+    expect(childXs.some((x) => x < rootX)).toBe(true)
+    expect(childXs.some((x) => x > rootX)).toBe(true)
+  })
+
+  it("omits descendants of folded nodes", async () => {
+    const document = documentWithBranches("right")
+    document.nodes.a.folded = true
+    document.nodes.a1 = createMindNode({
+      id: "a1",
+      parentId: "a",
+      text: "隐藏节点",
+    })
+
+    const result = await layoutMindDocument(document)
+
+    expect(result.nodes.a).toBeDefined()
+    expect(result.nodes.a1).toBeUndefined()
+  })
+
+  it("returns tree edges only for visible nodes", async () => {
+    const document: MindDocument = documentWithBranches("right")
+    const result = await layoutMindDocument(document)
+
+    expect(result.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: "root-1",
+          target: "a",
+        }),
+      ]),
+    )
+  })
+})

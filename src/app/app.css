@@ -112,30 +112,6 @@ button {
   min-height: 0;
 }
 
-.canvas {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  background-color: #f1f2f7;
-  background-image: radial-gradient(#d7d9e1 0.55px, transparent 0.55px);
-  background-size: 22px 22px;
-}
-
-.root-topic {
-  position: absolute;
-  top: 45%;
-  left: 35%;
-  min-width: 92px;
-  padding: 8px 13px;
-  color: #40434a;
-  font-size: 14px;
-  text-align: center;
-  background: #fff;
-  border: 1px solid #e3e4e8;
-  border-radius: 6px;
-  box-shadow: 0 3px 12px rgba(35, 38, 46, 0.07);
-}
-
 .inspector {
   min-width: 0;
   background: #fbfbfa;
@@ -213,17 +189,6 @@ button {
   .inspector {
     background: #2f3135;
     border-color: #45484e;
-  }
-
-  .canvas {
-    background-color: #292b31;
-    background-image: radial-gradient(#454850 0.55px, transparent 0.55px);
-  }
-
-  .root-topic {
-    color: #e5e6e9;
-    background: #373a40;
-    border-color: #50535b;
   }
 
   .icon-button {

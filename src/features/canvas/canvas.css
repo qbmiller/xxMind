@@ -1,0 +1,117 @@
+@import "@xyflow/react/dist/style.css";
+
+.mind-canvas {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: var(--canvas-bg, #f1f2f7);
+  --canvas-dot: #d0d3dd;
+}
+
+.mind-canvas .react-flow__pane {
+  cursor: default;
+}
+
+.mind-canvas .react-flow__node {
+  font-family: inherit;
+}
+
+.mind-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 13px;
+  color: #565b63;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 2px solid #61b9df;
+}
+
+.mind-node--root {
+  color: #3f434a;
+  font-weight: 560;
+  background: #fff;
+  border: 1px solid #e0e2e7;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(40, 44, 54, 0.08);
+}
+
+.mind-node--selected {
+  outline: 2px solid rgba(57, 150, 197, 0.48);
+  outline-offset: 3px;
+}
+
+.mind-node__label {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mind-node__fold {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  color: #68717b;
+  font-size: 10px;
+  background: #fff;
+  border: 1px solid #d9dde3;
+  border-radius: 50%;
+}
+
+.mind-node__handle {
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mind-canvas .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid #d9dce2;
+  border-radius: 6px;
+  box-shadow: 0 3px 12px rgba(39, 43, 52, 0.08);
+}
+
+.mind-canvas .react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  color: #626870;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom-color: #e4e6e9;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mind-canvas {
+    --canvas-bg: #292b31;
+    --canvas-dot: #484c55;
+  }
+
+  .mind-node {
+    color: #d3d5da;
+    background: rgba(54, 57, 64, 0.82);
+  }
+
+  .mind-node--root {
+    color: #f0f1f3;
+    background: #373a40;
+    border-color: #50535b;
+  }
+
+  .mind-node__fold,
+  .mind-canvas .react-flow__controls-button {
+    color: #d4d6da;
+    background: #393c43;
+    border-color: #50535b;
+  }
+}

@@ -9,6 +9,9 @@ export default defineConfig({
     strictPort: true,
   },
   envPrefix: ["VITE_", "TAURI_"],
+  worker: {
+    format: "es",
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/testing/setup.ts"],
