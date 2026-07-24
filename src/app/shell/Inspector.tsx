@@ -27,6 +27,12 @@ interface InspectorProps {
   onImageChange: (
     patch: Partial<Pick<NodeImage, "position" | "width">>,
   ) => void
+  onNotesChange?: (nodeId: string, notesMarkdown: string) => void
+  onTagsChange?: (tagsByNodeId: Record<string, string[]>) => void
+  onTaskChange?: (
+    nodeIds: string[],
+    task: { completed: boolean } | null,
+  ) => void
 }
 
 export function Inspector({
@@ -35,6 +41,9 @@ export function Inspector({
   onThemeChange,
   onStyleChange,
   onImageChange,
+  onNotesChange = () => undefined,
+  onTagsChange = () => undefined,
+  onTaskChange = () => undefined,
 }: InspectorProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("style")
 
@@ -77,12 +86,18 @@ export function Inspector({
           />
         ) : null}
         {activeTab === "notes" ? (
-          <NotesPanel document={document} selectedNodeIds={selectedNodeIds} />
+          <NotesPanel
+            document={document}
+            selectedNodeIds={selectedNodeIds}
+            onChange={onNotesChange}
+          />
         ) : null}
         {activeTab === "tags" ? (
           <TagsTasksPanel
             document={document}
             selectedNodeIds={selectedNodeIds}
+            onTagsChange={onTagsChange}
+            onTaskChange={onTaskChange}
           />
         ) : null}
         {activeTab === "theme" ? (

@@ -51,6 +51,7 @@ interface MindCanvasProps {
   onNodeTextEdit?: (nodeId: string, value: string) => void
   assetUrls?: Record<string, string>
   onImageFiles?: (files: File[]) => void
+  centerRequest?: { nodeId: string; requestId: number }
 }
 
 type MindFlowNode = Node<MindNodeData, "mindNode">
@@ -79,6 +80,7 @@ export function MindCanvas({
   onNodeTextEdit,
   assetUrls = emptyAssetUrls,
   onImageFiles,
+  centerRequest,
 }: MindCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<MindFlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -117,7 +119,19 @@ export function MindCanvas({
       setAssociationLabels(createAssociationLabels(document, layout))
       setSummaryOverlays(createSummaryOverlays(document, layout))
       const nextSignature = layoutSizeSignature(layout)
-      if (nextSignature !== fittedLayoutSignature.current) {
+      const centerNode = centerRequest
+        ? layout.nodes[centerRequest.nodeId]
+        : undefined
+      if (centerNode) {
+        fitFrame = window.requestAnimationFrame(() => {
+          const zoom = flowInstance.current?.getViewport().zoom ?? 1
+          void flowInstance.current?.setCenter(
+            centerNode.position.x + centerNode.width / 2,
+            centerNode.position.y + centerNode.height / 2,
+            { zoom, duration: 180 },
+          )
+        })
+      } else if (nextSignature !== fittedLayoutSignature.current) {
         fittedLayoutSignature.current = nextSignature
         fitFrame = window.requestAnimationFrame(() => {
           flowInstance.current?.fitView({
@@ -140,6 +154,7 @@ export function MindCanvas({
     onNodeTextEdit,
     selectedNodeIds,
     assetUrls,
+    centerRequest,
     setEdges,
     setNodes,
   ])

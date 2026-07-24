@@ -9,6 +9,7 @@ import type {
   RootTopic,
   SummaryRelation,
 } from "../document/types"
+import { replaceDocumentSearchText } from "../document/textReplacement"
 
 export type DocumentCommand =
   | {
@@ -37,6 +38,29 @@ export type DocumentCommand =
       folded: boolean
     }
   | {
+      type: "node/set-folded-many"
+      foldedByNodeId: Record<string, boolean>
+    }
+  | {
+      type: "node/set-notes"
+      nodeId: string
+      notesMarkdown: string
+    }
+  | {
+      type: "node/set-tags"
+      nodeIds: string[]
+      tags: string[]
+    }
+  | {
+      type: "node/set-tags-many"
+      tagsByNodeId: Record<string, string[]>
+    }
+  | {
+      type: "node/set-task"
+      nodeIds: string[]
+      task: MindNode["task"]
+    }
+  | {
       type: "node/reorder"
       nodeId: string
       order: number
@@ -54,6 +78,12 @@ export type DocumentCommand =
   | {
       type: "document/set-theme"
       theme: DocumentTheme
+    }
+  | {
+      type: "document/replace-text"
+      query: string
+      replacement: string
+      nodeIds?: string[]
     }
   | {
       type: "clipboard/paste"
@@ -112,6 +142,36 @@ export function applyDocumentCommand(
     case "node/set-folded":
       requireNode(document, command.nodeId).folded = command.folded
       return document
+    case "node/set-folded-many":
+      for (const [nodeId, folded] of Object.entries(
+        command.foldedByNodeId,
+      )) {
+        requireNode(document, nodeId).folded = folded
+      }
+      return document
+    case "node/set-notes":
+      requireNode(document, command.nodeId).notesMarkdown =
+        command.notesMarkdown
+      return document
+    case "node/set-tags":
+      for (const nodeId of command.nodeIds) {
+        requireNode(document, nodeId).tags = [...command.tags]
+      }
+      return document
+    case "node/set-tags-many":
+      for (const [nodeId, tags] of Object.entries(
+        command.tagsByNodeId,
+      )) {
+        requireNode(document, nodeId).tags = [...tags]
+      }
+      return document
+    case "node/set-task":
+      for (const nodeId of command.nodeIds) {
+        requireNode(document, nodeId).task = command.task
+          ? { ...command.task }
+          : null
+      }
+      return document
     case "node/reorder":
       applyReorder(document, command.nodeId, command.order)
       return document
@@ -134,6 +194,13 @@ export function applyDocumentCommand(
     case "document/set-theme":
       document.theme = structuredClone(command.theme)
       return document
+    case "document/replace-text":
+      return replaceDocumentSearchText(
+        document,
+        command.query,
+        command.replacement,
+        command.nodeIds,
+      )
     case "clipboard/paste":
       applyPaste(
         document,

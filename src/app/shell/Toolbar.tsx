@@ -4,6 +4,8 @@ import {
   Link2,
   PanelRight,
   Redo2,
+  ScanSearch,
+  Search,
   Share2,
   TextQuote,
   Undo2,
@@ -19,6 +21,8 @@ interface ToolbarProps {
   canCreateAssociation?: boolean
   canCreateSummary?: boolean
   canAttachImage?: boolean
+  searchOpen?: boolean
+  focusOpen?: boolean
   onInspectorToggle: () => void
   onViewMenuToggle: () => void
   onUndo?: () => void
@@ -26,6 +30,8 @@ interface ToolbarProps {
   onAssociation?: () => void
   onSummary?: () => void
   onImage?: () => void
+  onSearch?: () => void
+  onFocus?: () => void
 }
 
 export function Toolbar({
@@ -38,6 +44,8 @@ export function Toolbar({
   canCreateAssociation = false,
   canCreateSummary = false,
   canAttachImage = false,
+  searchOpen = false,
+  focusOpen = false,
   onInspectorToggle,
   onViewMenuToggle,
   onUndo,
@@ -45,6 +53,8 @@ export function Toolbar({
   onAssociation,
   onSummary,
   onImage,
+  onSearch,
+  onFocus,
 }: ToolbarProps) {
   const inspectorLabel = inspectorOpen ? "隐藏检查器" : "显示检查器"
 
@@ -93,6 +103,31 @@ export function Toolbar({
       </div>
 
       <div className="toolbar-actions">
+        <button
+          className={["icon-button", searchOpen ? "is-active" : ""]
+            .filter(Boolean)
+            .join(" ")}
+          type="button"
+          title="查找与替换"
+          aria-label="查找与替换"
+          aria-pressed={searchOpen}
+          onClick={onSearch}
+        >
+          <Search size={17} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <button
+          className={["icon-button", focusOpen ? "is-active" : ""]
+            .filter(Boolean)
+            .join(" ")}
+          type="button"
+          title="折叠与聚焦"
+          aria-label="折叠与聚焦"
+          aria-pressed={focusOpen}
+          onClick={onFocus}
+        >
+          <ScanSearch size={17} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <span className="toolbar__divider" aria-hidden="true" />
         <button
           className="icon-button"
           type="button"

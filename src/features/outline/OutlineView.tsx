@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   editNodeText,
   reorderNode,
@@ -23,6 +23,20 @@ export function OutlineView({
   onCommand,
 }: OutlineViewProps) {
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const selectedNodeId = selectedNodeIds[0]
+    if (!selectedNodeId) {
+      return
+    }
+    const selected = [
+      ...(scrollerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-node-id]",
+      ) ?? []),
+    ].find((element) => element.dataset.nodeId === selectedNodeId)
+    selected?.scrollIntoView?.({ block: "nearest" })
+  }, [document, selectedNodeIds])
 
   const renderNode = (node: MindNode, depth: number) => {
     const siblings = siblingsOf(document, node)
@@ -70,7 +84,7 @@ export function OutlineView({
         <span>大纲</span>
         <strong>{Object.keys(document.nodes).length} 个节点</strong>
       </header>
-      <div className="outline-view__scroller">
+      <div className="outline-view__scroller" ref={scrollerRef}>
         <ul className="outline-tree" role="tree" aria-label={document.title}>
           {document.roots
             .map((root) => document.nodes[root.nodeId])

@@ -18,6 +18,12 @@ import { setDocumentTheme } from "../themeCommands"
 import { pasteClipboardContent } from "../clipboardCommands"
 import { attachNodeImage } from "../assetCommands"
 import { setNodeImageLayout } from "../assetCommands"
+import {
+  replaceDocumentText,
+  setNodeNotes,
+  setNodeTags,
+  setNodeTasks,
+} from "../metadataCommands"
 
 function createStore() {
   return createDocumentStore(
@@ -29,6 +35,44 @@ function createStore() {
 }
 
 describe("document command history", () => {
+  it("edits notes, tags, and task state through undoable commands", () => {
+    const store = createStore()
+
+    store.getState().execute(setNodeNotes("root-1", "## 验收记录"))
+    store.getState().execute(setNodeTags(["root-1"], ["上线", "重要"]))
+    store.getState().execute(
+      setNodeTasks(["root-1"], { completed: false }),
+    )
+
+    expect(store.getState().document.nodes["root-1"]).toMatchObject({
+      notesMarkdown: "## 验收记录",
+      tags: ["上线", "重要"],
+      task: { completed: false },
+    })
+
+    store.getState().undo()
+    expect(store.getState().document.nodes["root-1"].task).toBeNull()
+  })
+
+  it("replaces searchable document text through command history", () => {
+    const store = createStore()
+    store.getState().execute(
+      setNodeNotes("root-1", "发布前检查发布清单"),
+    )
+
+    store.getState().execute(
+      replaceDocumentText("发布", "上线", ["root-1"]),
+    )
+
+    expect(store.getState().document.nodes["root-1"].notesMarkdown).toBe(
+      "上线前检查上线清单",
+    )
+    store.getState().undo()
+    expect(store.getState().document.nodes["root-1"].notesMarkdown).toBe(
+      "发布前检查发布清单",
+    )
+  })
+
   it("creates a child and moves through undo and redo", () => {
     const store = createStore()
 

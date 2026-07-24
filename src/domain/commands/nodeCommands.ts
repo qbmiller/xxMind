@@ -54,6 +54,15 @@ export function setNodeFolded(
   }
 }
 
+export function setNodesFolded(
+  foldedByNodeId: Record<string, boolean>,
+): DocumentCommand {
+  return {
+    type: "node/set-folded-many",
+    foldedByNodeId,
+  }
+}
+
 export function reorderNode(
   nodeId: string,
   order: number,

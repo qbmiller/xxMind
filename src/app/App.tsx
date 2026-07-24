@@ -11,7 +11,17 @@ import {
   setNodeImageLayout,
 } from "../domain/commands/assetCommands"
 import { pasteClipboardContent } from "../domain/commands/clipboardCommands"
-import { editNodeText } from "../domain/commands/nodeCommands"
+import {
+  replaceDocumentText,
+  setNodeNotes,
+  setNodeTagsByNode,
+  setNodeTasks,
+} from "../domain/commands/metadataCommands"
+import {
+  editNodeText,
+  setNodeFolded,
+  setNodesFolded,
+} from "../domain/commands/nodeCommands"
 import {
   createAssociation,
   createSummaryWithNode,
@@ -41,9 +51,25 @@ import {
   writeClipboardBundle,
 } from "../features/clipboard/clipboard"
 import { resolveKeyboardAction } from "../features/editor/keyboardCommands"
+import { FocusPanel } from "../features/focus/FocusPanel"
+import {
+  createFocusState,
+  createFocusedDocument,
+  depthFoldUpdates,
+  foldSubtree,
+  setExpandedDepth,
+  setFocusNodeFolded,
+  subtreeFoldUpdates,
+  type FocusState,
+} from "../features/focus/focusState"
 import { OutlineView } from "../features/outline/OutlineView"
 import { AssociationEditor } from "../features/relations/AssociationEditor"
 import { SummaryEditor } from "../features/relations/SummaryEditor"
+import { SearchPanel } from "../features/search/SearchPanel"
+import {
+  DocumentSearchIndex,
+  expandAncestorsForResult,
+} from "../features/search/searchIndex"
 import type { NativeAsset } from "../io/nativeDocument"
 import { createDocumentStore } from "../state/documentStore"
 import { Inspector } from "./shell/Inspector"
@@ -71,6 +97,16 @@ export function App() {
   const canRedo = useStore(store, (state) => state.canRedo)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [focusPanelOpen, setFocusPanelOpen] = useState(false)
+  const [focusState, setFocusState] = useState<FocusState | null>(null)
+  const [revealedNodeId, setRevealedNodeId] = useState<string | null>(
+    null,
+  )
+  const [centerRequest, setCenterRequest] = useState<{
+    nodeId: string
+    requestId: number
+  }>()
   const [viewMode, setViewMode] = useState<DocumentViewState["mode"]>(
     document.view.mode,
   )
@@ -81,6 +117,27 @@ export function App() {
   const assetUrlsRef = useRef<Record<string, string>>({})
   const nativeAssetsRef = useRef<Record<string, NativeAsset>>({})
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const centerRequestId = useRef(0)
+  const searchIndex = useMemo(
+    () => new DocumentSearchIndex(document),
+    [],
+  )
+  const revealedDocument = useMemo(
+    () =>
+      revealedNodeId
+        ? expandAncestorsForResult(document, revealedNodeId)
+        : document,
+    [document, revealedNodeId],
+  )
+  const displayDocument = useMemo(
+    () => createFocusedDocument(revealedDocument, focusState),
+    [focusState, revealedDocument],
+  )
+  const focusControlNodeId =
+    selectedNodeIds[0] ?? focusState?.focusedNodeId
+  const focusControlNode = focusControlNodeId
+    ? document.nodes[focusControlNodeId]
+    : undefined
   const handleSelectionChange = useCallback((nodeIds: string[]) => {
     setSelectedNodeIds((current) =>
       equalNodeIds(current, nodeIds) ? current : nodeIds,
@@ -151,11 +208,21 @@ export function App() {
   )
 
   useEffect(() => {
+    searchIndex.update(document)
+  }, [document, searchIndex])
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      const modifier = event.metaKey || event.ctrlKey
+      if (modifier && event.key.toLowerCase() === "f") {
+        event.preventDefault()
+        setSearchOpen(true)
+        setFocusPanelOpen(false)
+        return
+      }
       if (isTextEntryTarget(event.target)) {
         return
       }
-      const modifier = event.metaKey || event.ctrlKey
       if (modifier && event.key.toLowerCase() === "z") {
         event.preventDefault()
         if (event.shiftKey) {
@@ -257,6 +324,8 @@ export function App() {
         canCreateAssociation={selectedNodeIds.length === 2}
         canCreateSummary={selectedNodeIds.length > 0}
         canAttachImage={selectedNodeIds.length === 1}
+        searchOpen={searchOpen}
+        focusOpen={focusPanelOpen || focusState !== null}
         onInspectorToggle={() => setInspectorOpen((open) => !open)}
         onViewMenuToggle={() => setViewMenuOpen((open) => !open)}
         onUndo={() => store.getState().undo()}
@@ -264,6 +333,14 @@ export function App() {
         onAssociation={() => setActiveRelationEditor("association")}
         onSummary={() => setActiveRelationEditor("summary")}
         onImage={() => imageInputRef.current?.click()}
+        onSearch={() => {
+          setSearchOpen((open) => !open)
+          setFocusPanelOpen(false)
+        }}
+        onFocus={() => {
+          setFocusPanelOpen((open) => !open)
+          setSearchOpen(false)
+        }}
       />
       <input
         ref={imageInputRef}
@@ -296,10 +373,141 @@ export function App() {
             }}
           />
         ) : null}
+        {searchOpen ? (
+          <SearchPanel
+            document={document}
+            index={searchIndex}
+            onClose={() => {
+              setSearchOpen(false)
+              setRevealedNodeId(null)
+            }}
+            onSelectResult={(nodeId) => {
+              setFocusState(null)
+              setRevealedNodeId(nodeId)
+              handleSelectionChange([nodeId])
+              centerRequestId.current += 1
+              setCenterRequest({
+                nodeId,
+                requestId: centerRequestId.current,
+              })
+            }}
+            onReplace={(query, replacement, nodeIds) => {
+              store
+                .getState()
+                .execute(
+                  replaceDocumentText(query, replacement, nodeIds),
+                )
+            }}
+          />
+        ) : null}
+        {focusPanelOpen ? (
+          <FocusPanel
+            selectedNodeLabel={focusControlNode?.text.plainText}
+            currentFolded={
+              focusControlNodeId
+                ? (focusState?.foldedByNodeId[focusControlNodeId] ??
+                  focusControlNode?.folded ??
+                  false)
+                : false
+            }
+            focusActive={focusState !== null}
+            onClose={() => setFocusPanelOpen(false)}
+            onToggleCurrent={() => {
+              if (!focusControlNodeId || !focusControlNode) {
+                return
+              }
+              const folded =
+                focusState?.foldedByNodeId[focusControlNodeId] ??
+                focusControlNode.folded
+              if (focusState) {
+                setFocusState(
+                  setFocusNodeFolded(
+                    focusState,
+                    focusControlNodeId,
+                    !folded,
+                  ),
+                )
+              } else {
+                store
+                  .getState()
+                  .execute(
+                    setNodeFolded(focusControlNodeId, !folded),
+                  )
+              }
+            }}
+            onSetSubtree={(folded) => {
+              if (!focusControlNodeId) {
+                return
+              }
+              if (focusState) {
+                setFocusState(
+                  foldSubtree(
+                    document,
+                    focusState,
+                    focusControlNodeId,
+                    folded,
+                  ),
+                )
+              } else {
+                store
+                  .getState()
+                  .execute(
+                    setNodesFolded(
+                      subtreeFoldUpdates(
+                        document,
+                        focusControlNodeId,
+                        folded,
+                      ),
+                    ),
+                  )
+              }
+            }}
+            onSetDepth={(depth) => {
+              if (!focusControlNodeId) {
+                return
+              }
+              if (focusState) {
+                setFocusState(
+                  setExpandedDepth(
+                    document,
+                    focusState,
+                    focusControlNodeId,
+                    depth,
+                  ),
+                )
+              } else {
+                store
+                  .getState()
+                  .execute(
+                    setNodesFolded(
+                      depthFoldUpdates(
+                        document,
+                        focusControlNodeId,
+                        depth,
+                      ),
+                    ),
+                  )
+              }
+            }}
+            onToggleBranchFocus={() => {
+              if (focusState) {
+                setFocusState(null)
+                return
+              }
+              if (focusControlNodeId) {
+                setRevealedNodeId(null)
+                setFocusState(
+                  createFocusState(document, focusControlNodeId),
+                )
+              }
+            }}
+          />
+        ) : null}
         {viewMode === "mindmap" ? (
           <MindCanvas
-            document={document}
+            document={displayDocument}
             assetUrls={assetUrls}
+            centerRequest={centerRequest}
             selectedNodeIds={selectedNodeIds}
             onSelectionChange={handleSelectionChange}
             onImageFiles={(files) => {
@@ -314,7 +522,7 @@ export function App() {
           />
         ) : (
           <OutlineView
-            document={document}
+            document={displayDocument}
             selectedNodeIds={selectedNodeIds}
             onSelectionChange={handleSelectionChange}
             onCommand={(command) => store.getState().execute(command)}
@@ -341,12 +549,27 @@ export function App() {
                   .execute(setNodeImageLayout(selectedNodeIds, patch))
               }
             }}
+            onNotesChange={(nodeId, notesMarkdown) =>
+              store
+                .getState()
+                .execute(setNodeNotes(nodeId, notesMarkdown))
+            }
+            onTagsChange={(tagsByNodeId) =>
+              store
+                .getState()
+                .execute(setNodeTagsByNode(tagsByNodeId))
+            }
+            onTaskChange={(nodeIds, task) =>
+              store
+                .getState()
+                .execute(setNodeTasks(nodeIds, task))
+            }
           />
         ) : null}
         <StatusBar
           mode={viewMode}
           selectedCount={selectedNodeIds.length}
-          nodeCount={Object.keys(document.nodes).length}
+          nodeCount={Object.keys(displayDocument.nodes).length}
         />
       </section>
       {activeRelationEditor === "association" &&

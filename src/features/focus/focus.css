@@ -1,0 +1,129 @@
+.focus-panel {
+  position: absolute;
+  z-index: 31;
+  top: 10px;
+  right: 330px;
+  width: min(300px, calc(100% - 24px));
+  color: var(--shell-text);
+  background: var(--shell-popover);
+  border: 1px solid var(--shell-border-strong);
+  border-radius: 7px;
+  box-shadow: 0 16px 44px rgba(24, 27, 33, 0.18);
+}
+
+.workspace--inspector-closed .focus-panel {
+  right: 12px;
+}
+
+.focus-panel .floating-panel__header {
+  min-height: 44px;
+}
+
+.focus-panel .floating-panel__header > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.focus-panel .floating-panel__header span {
+  overflow: hidden;
+  color: var(--shell-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-panel__body {
+  display: grid;
+  padding: 8px;
+  gap: 6px;
+}
+
+.focus-panel__body > button,
+.focus-depth {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  min-height: 43px;
+  padding: 5px 8px;
+  color: var(--shell-text);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.focus-panel__body > button:hover:not(:disabled),
+.focus-panel__body > button.is-active {
+  background: var(--shell-control-hover);
+  border-color: var(--shell-border);
+}
+
+.focus-panel__body > button:disabled {
+  color: var(--shell-disabled);
+}
+
+.focus-panel__body > button span {
+  display: flex;
+  flex-direction: column;
+}
+
+.focus-panel__body > button strong {
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.focus-panel__body > button small {
+  color: var(--shell-muted);
+  font-size: 9px;
+}
+
+.focus-panel__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.focus-panel__pair button,
+.focus-depth button {
+  height: 29px;
+  color: var(--shell-text);
+  font-size: 10px;
+  background: var(--shell-input);
+  border: 1px solid var(--shell-border);
+  border-radius: 5px;
+}
+
+.focus-depth {
+  grid-template-columns: 25px minmax(0, 1fr) 48px;
+  background: var(--shell-input);
+  border-color: var(--shell-border);
+}
+
+.focus-depth label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--shell-muted);
+  font-size: 10px;
+}
+
+.focus-depth input {
+  width: 45px;
+  height: 25px;
+  color: var(--shell-text);
+  text-align: center;
+  background: var(--shell-popover);
+  border: 1px solid var(--shell-border);
+  border-radius: 4px;
+}
+
+@media (max-width: 850px) {
+  .focus-panel {
+    right: 290px;
+  }
+
+  .workspace--inspector-closed .focus-panel {
+    right: 12px;
+  }
+}

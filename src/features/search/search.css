@@ -1,0 +1,203 @@
+.search-panel {
+  position: absolute;
+  z-index: 32;
+  top: 10px;
+  right: 330px;
+  display: grid;
+  grid-template-rows: 38px auto minmax(72px, 1fr);
+  width: min(360px, calc(100% - 24px));
+  max-height: min(520px, calc(100% - 48px));
+  overflow: hidden;
+  color: var(--shell-text);
+  background: var(--shell-popover);
+  border: 1px solid var(--shell-border-strong);
+  border-radius: 7px;
+  box-shadow: 0 16px 44px rgba(24, 27, 33, 0.18);
+}
+
+.workspace--inspector-closed .search-panel {
+  right: 12px;
+}
+
+.floating-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px 0 12px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.floating-panel__header strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.panel-icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--shell-icon);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.panel-icon-button:hover {
+  color: var(--shell-text);
+  background: var(--shell-control-hover);
+}
+
+.search-panel__body {
+  display: grid;
+  padding: 10px;
+  gap: 7px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.search-field {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  height: 31px;
+  padding: 0 7px;
+  color: var(--shell-muted);
+  background: var(--shell-input);
+  border: 1px solid var(--shell-border-strong);
+  border-radius: 5px;
+}
+
+.search-field:focus-within {
+  border-color: var(--shell-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--shell-accent) 15%, transparent);
+}
+
+.search-field input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: var(--shell-text);
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.search-field--replace {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+}
+
+.search-field--replace > span {
+  text-align: center;
+}
+
+.search-field--replace button {
+  height: 23px;
+  padding: 0 7px;
+  color: var(--shell-text);
+  font-size: 10px;
+  background: var(--shell-control-hover);
+  border: 0;
+  border-radius: 4px;
+}
+
+.search-field--replace button:disabled {
+  color: var(--shell-disabled);
+}
+
+.search-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.search-filters label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  height: 29px;
+  padding-left: 6px;
+  color: var(--shell-muted);
+  background: var(--shell-input);
+  border: 1px solid var(--shell-border);
+  border-radius: 5px;
+}
+
+.search-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  color: var(--shell-text);
+  font-size: 10px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.search-results {
+  min-height: 0;
+  padding: 5px;
+  overflow: auto;
+}
+
+.search-results > div > button {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 8px;
+  color: var(--shell-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+
+.search-results > div > button:hover,
+.search-results > div > button:focus-visible {
+  background: var(--shell-control-hover);
+  outline: 0;
+}
+
+.search-results > div > button span {
+  color: var(--shell-accent);
+  font-size: 9px;
+}
+
+.search-results > div > button strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results > div > button small {
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--shell-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results > p {
+  margin: 20px 10px;
+  color: var(--shell-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 850px) {
+  .search-panel {
+    right: 290px;
+  }
+
+  .workspace--inspector-closed .search-panel {
+    right: 12px;
+  }
+}

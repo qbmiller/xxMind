@@ -50,6 +50,7 @@ export function OutlineRow({
       aria-label={node.text.plainText || "未命名主题"}
       aria-selected={selected}
       aria-expanded={childCount > 0 ? !node.folded : undefined}
+      data-node-id={node.id}
       onDoubleClick={(event) => {
         event.stopPropagation()
         onEditStart()
