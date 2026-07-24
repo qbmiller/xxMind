@@ -109,6 +109,32 @@
   box-shadow: inset 5px 0 0 var(--shell-control-hover);
 }
 
+@media (max-width: 640px) {
+  .toolbar {
+    grid-template-columns: auto minmax(72px, 1fr) auto;
+    padding: 0 6px;
+  }
+
+  .toolbar__leading > .toolbar__divider,
+  .toolbar__leading > .icon-button:not(.view-button),
+  .toolbar-action--compact-hidden {
+    display: none;
+  }
+
+  .toolbar-actions {
+    gap: 0;
+  }
+
+  .toolbar-actions .toolbar__divider {
+    margin: 0 2px;
+  }
+
+  .document-title strong {
+    max-width: 100%;
+    font-size: 12px;
+  }
+}
+
 .workspace {
   position: relative;
   display: grid;

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>发布计划</title>
+  </head>
+  <body>
+    <outline
+      text="准备阶段"
+      _note="根备注"
+      htmlUrl="https://example.com/prepare"
+      isOpen="false"
+      shadow="true"
+    >
+      <outline text="核对清单" />
+    </outline>
+    <outline text="上线阶段">
+      <outline text="观察指标" />
+    </outline>
+  </body>
+</opml>

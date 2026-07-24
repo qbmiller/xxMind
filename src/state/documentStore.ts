@@ -21,6 +21,7 @@ export interface DocumentState {
   undo: () => void
   redo: () => void
   markSaved: () => void
+  loadImportedDocument: (document: MindDocument) => void
 }
 
 interface InternalDocumentState extends DocumentState {
@@ -59,6 +60,11 @@ export function createDocumentStore(
           ...current.history,
           savedRevision: current.history.current.revision,
         }
+        set(toPublicHistoryState(history))
+      },
+      loadImportedDocument: (document) => {
+        const history = createHistory(structuredClone(document))
+        history.savedRevision = -1
         set(toPublicHistoryState(history))
       },
     }

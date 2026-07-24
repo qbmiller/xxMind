@@ -85,6 +85,10 @@ export function createDocumentLifecycle({
     if (state.document === previous.document && state.isDirty === previous.isDirty) {
       return
     }
+    if (state.document.id !== previous.document.id) {
+      sourcePath = null
+      sourceFingerprint = null
+    }
     if (recoveryTimer) {
       clearTimeout(recoveryTimer)
     }

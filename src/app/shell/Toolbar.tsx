@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  FileInput,
   ImagePlus,
   Link2,
   PanelRight,
@@ -32,6 +33,7 @@ interface ToolbarProps {
   onImage?: () => void
   onSearch?: () => void
   onFocus?: () => void
+  onImport?: () => void
 }
 
 export function Toolbar({
@@ -55,6 +57,7 @@ export function Toolbar({
   onImage,
   onSearch,
   onFocus,
+  onImport,
 }: ToolbarProps) {
   const inspectorLabel = inspectorOpen ? "隐藏检查器" : "显示检查器"
 
@@ -76,7 +79,7 @@ export function Toolbar({
         </button>
         <span className="toolbar__divider" aria-hidden="true" />
         <button
-          className="icon-button"
+          className="icon-button toolbar-action--compact-hidden"
           type="button"
           title="撤销"
           aria-label="撤销"
@@ -86,7 +89,7 @@ export function Toolbar({
           <Undo2 size={17} strokeWidth={1.65} aria-hidden="true" />
         </button>
         <button
-          className="icon-button"
+          className="icon-button toolbar-action--compact-hidden"
           type="button"
           title="重做"
           aria-label="重做"
@@ -129,7 +132,7 @@ export function Toolbar({
         </button>
         <span className="toolbar__divider" aria-hidden="true" />
         <button
-          className="icon-button"
+          className="icon-button toolbar-action--compact-hidden"
           type="button"
           title="创建关联"
           aria-label="创建关联"
@@ -139,7 +142,7 @@ export function Toolbar({
           <Link2 size={17} strokeWidth={1.65} aria-hidden="true" />
         </button>
         <button
-          className="icon-button"
+          className="icon-button toolbar-action--compact-hidden"
           type="button"
           title="创建总结"
           aria-label="创建总结"
@@ -149,7 +152,7 @@ export function Toolbar({
           <TextQuote size={17} strokeWidth={1.65} aria-hidden="true" />
         </button>
         <button
-          className="icon-button"
+          className="icon-button toolbar-action--compact-hidden"
           type="button"
           title="添加图片"
           aria-label="添加图片"
@@ -159,7 +162,21 @@ export function Toolbar({
           <ImagePlus size={17} strokeWidth={1.65} aria-hidden="true" />
         </button>
         <span className="toolbar__divider" aria-hidden="true" />
-        <button className="icon-button" type="button" title="导出" aria-label="导出">
+        <button
+          className="icon-button"
+          type="button"
+          title="导入文档"
+          aria-label="导入文档"
+          onClick={onImport}
+        >
+          <FileInput size={18} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <button
+          className="icon-button toolbar-action--compact-hidden"
+          type="button"
+          title="导出"
+          aria-label="导出"
+        >
           <Share2 size={18} strokeWidth={1.65} aria-hidden="true" />
         </button>
         <button

@@ -96,6 +96,22 @@ describe("document lifecycle", () => {
     lifecycle.dispose()
   })
 
+  it("never saves an imported document over the previous source path", async () => {
+    const { store, calls, lifecycle } = setup()
+    const imported = createMindDocument({
+      documentId: "imported-doc",
+      rootId: "imported-root",
+    })
+
+    store.getState().loadImportedDocument(imported)
+
+    await expect(lifecycle.requestClose("save")).resolves.toBe(
+      "needs-save-path",
+    )
+    expect(calls.saves).toEqual([])
+    lifecycle.dispose()
+  })
+
   it("discards changes on close without writing the source", async () => {
     const { store, calls, lifecycle } = setup()
     store.getState().execute(editNodeText("root-1", "不保存"))

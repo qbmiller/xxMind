@@ -70,6 +70,17 @@ import {
   DocumentSearchIndex,
   expandAncestorsForResult,
 } from "../features/search/searchIndex"
+import { ImportReportDialog } from "../import/ImportReportDialog"
+import {
+  MAX_IMPORT_TEXT_BYTES,
+  createDefaultImportRegistry,
+} from "../import/registry"
+import {
+  createImportFailureReport,
+  createImportSuccessReport,
+  type ImportReport,
+} from "../import/report"
+import { ImportFailure } from "../import/types"
 import type { NativeAsset } from "../io/nativeDocument"
 import { createDocumentStore } from "../state/documentStore"
 import { Inspector } from "./shell/Inspector"
@@ -95,6 +106,7 @@ export function App() {
   const isDirty = useStore(store, (state) => state.isDirty)
   const canUndo = useStore(store, (state) => state.canUndo)
   const canRedo = useStore(store, (state) => state.canRedo)
+  const importRegistry = useMemo(createDefaultImportRegistry, [])
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -113,10 +125,15 @@ export function App() {
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([])
   const [activeRelationEditor, setActiveRelationEditor] =
     useState<ActiveRelationEditor>(null)
+  const [importReport, setImportReport] = useState<ImportReport | null>(
+    null,
+  )
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({})
   const assetUrlsRef = useRef<Record<string, string>>({})
   const nativeAssetsRef = useRef<Record<string, NativeAsset>>({})
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
+  const importRequestIdRef = useRef(0)
   const centerRequestId = useRef(0)
   const searchIndex = useMemo(
     () => new DocumentSearchIndex(document),
@@ -143,6 +160,83 @@ export function App() {
       equalNodeIds(current, nodeIds) ? current : nodeIds,
     )
   }, [])
+  const importDocumentFile = useCallback(
+    async (file: File) => {
+      const stateAtStart = store.getState()
+      if (
+        stateAtStart.isDirty &&
+        !window.confirm(
+          "当前导图有未保存的修改。继续导入将放弃这些修改，是否继续？",
+        )
+      ) {
+        return
+      }
+      const documentAtStart = stateAtStart.document
+      importRequestIdRef.current += 1
+      const requestId = importRequestIdRef.current
+      setImportReport(null)
+      try {
+        if (file.size > MAX_IMPORT_TEXT_BYTES) {
+          throw new ImportFailure(
+            "input-too-large",
+            "文件超过 8 MB 的文本导入限制。",
+          )
+        }
+        const text = await file.text()
+        if (requestId !== importRequestIdRef.current) {
+          return
+        }
+        const selected = await importRegistry.import({
+          fileName: file.name,
+          text,
+          mediaType: file.type || undefined,
+        })
+        if (requestId !== importRequestIdRef.current) {
+          return
+        }
+        const currentState = store.getState()
+        if (
+          currentState.document !== documentAtStart &&
+          currentState.isDirty &&
+          !window.confirm(
+            "导入期间当前导图产生了未保存的修改。继续导入将放弃这些修改，是否继续？",
+          )
+        ) {
+          return
+        }
+
+        for (const url of Object.values(assetUrlsRef.current)) {
+          URL.revokeObjectURL(url)
+        }
+        assetUrlsRef.current = {}
+        nativeAssetsRef.current = {}
+        setAssetUrls({})
+        setSelectedNodeIds([])
+        setActiveRelationEditor(null)
+        setFocusState(null)
+        setFocusPanelOpen(false)
+        setSearchOpen(false)
+        setRevealedNodeId(null)
+        setCenterRequest(undefined)
+        setViewMenuOpen(false)
+        setViewMode(selected.result.document.view.mode)
+        store
+          .getState()
+          .loadImportedDocument(selected.result.document)
+        setImportReport(
+          createImportSuccessReport(
+            selected.adapter.label,
+            selected.result,
+          ),
+        )
+      } catch (error) {
+        if (requestId === importRequestIdRef.current) {
+          setImportReport(createImportFailureReport(error))
+        }
+      }
+    },
+    [importRegistry, store],
+  )
   const attachImageFiles = useCallback(
     async (files: File[]) => {
       const targetNodeId = selectedNodeIds[0]
@@ -333,6 +427,7 @@ export function App() {
         onAssociation={() => setActiveRelationEditor("association")}
         onSummary={() => setActiveRelationEditor("summary")}
         onImage={() => imageInputRef.current?.click()}
+        onImport={() => importInputRef.current?.click()}
         onSearch={() => {
           setSearchOpen((open) => !open)
           setFocusPanelOpen(false)
@@ -340,6 +435,20 @@ export function App() {
         onFocus={() => {
           setFocusPanelOpen((open) => !open)
           setSearchOpen(false)
+        }}
+      />
+      <input
+        ref={importInputRef}
+        className="sr-only"
+        type="file"
+        accept=".md,.markdown,.opml,.mm,text/markdown,application/xml,text/xml"
+        aria-label="选择要导入的文档"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) {
+            void importDocumentFile(file)
+          }
+          event.target.value = ""
         }}
       />
       <input
@@ -646,6 +755,12 @@ export function App() {
             />
           </div>
         </div>
+      ) : null}
+      {importReport ? (
+        <ImportReportDialog
+          report={importReport}
+          onClose={() => setImportReport(null)}
+        />
       ) : null}
     </main>
   )

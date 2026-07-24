@@ -126,6 +126,32 @@ describe("document command history", () => {
     expect(store.getState().isDirty).toBe(false)
   })
 
+  it("loads an imported document as a new dirty document with fresh history", () => {
+    const store = createStore()
+    store.getState().execute(editNodeText("root-1", "旧文档编辑"))
+    const imported = createMindDocument({
+      documentId: "imported-doc",
+      rootId: "imported-root",
+      title: "导入计划",
+    })
+
+    store.getState().loadImportedDocument(imported)
+
+    expect(store.getState()).toMatchObject({
+      document: {
+        id: "imported-doc",
+        title: "导入计划",
+      },
+      isDirty: true,
+      canUndo: false,
+      canRedo: false,
+    })
+    store.getState().undo()
+    expect(store.getState().document.id).toBe("imported-doc")
+    store.getState().markSaved()
+    expect(store.getState().isDirty).toBe(false)
+  })
+
   it("invalidates redo after executing a new command", () => {
     const store = createStore()
     store.getState().execute(editNodeText("root-1", "第一次编辑"))

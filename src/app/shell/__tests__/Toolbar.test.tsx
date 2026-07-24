@@ -53,4 +53,24 @@ describe("Toolbar", () => {
     expect(onSummary).toHaveBeenCalledOnce()
     expect(onImage).toHaveBeenCalledOnce()
   })
+
+  it("opens document import from the toolbar", async () => {
+    const user = userEvent.setup()
+    const onImport = vi.fn()
+    render(
+      <Toolbar
+        documentTitle="产品路线"
+        isDirty={false}
+        inspectorOpen
+        viewMenuOpen={false}
+        onImport={onImport}
+        onInspectorToggle={() => undefined}
+        onViewMenuToggle={() => undefined}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "导入文档" }))
+
+    expect(onImport).toHaveBeenCalledOnce()
+  })
 })
