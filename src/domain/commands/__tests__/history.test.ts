@@ -13,6 +13,7 @@ import {
 import { setNodeStyle } from "../styleCommands"
 import { moveRootTopic } from "../rootCommands"
 import { createDocumentStore } from "../../../state/documentStore"
+import { setDocumentTheme } from "../themeCommands"
 
 function createStore() {
   return createDocumentStore(
@@ -206,6 +207,38 @@ describe("document command history", () => {
     expect(store.getState().document.roots[0].position).toEqual({
       x: 0,
       y: 0,
+    })
+  })
+
+  it("switches the document theme without replacing node overrides", () => {
+    const store = createStore()
+    store.getState().execute(
+      setNodeStyle(["root-1"], {
+        backgroundColor: "#ffdd73",
+        fontWeight: 700,
+      }),
+    )
+
+    store.getState().execute(
+      setDocumentTheme({
+        id: "graphite",
+        name: "石墨",
+        canvasColor: "#24272b",
+        rootStyle: {
+          backgroundColor: "#f5f3ee",
+          color: "#24272b",
+        },
+        nodeStyle: {
+          backgroundColor: "#34383e",
+          color: "#f5f3ee",
+          branchColor: "#dd6b55",
+        },
+      }),
+    )
+
+    expect(store.getState().document.nodes["root-1"].style).toEqual({
+      backgroundColor: "#ffdd73",
+      fontWeight: 700,
     })
   })
 })

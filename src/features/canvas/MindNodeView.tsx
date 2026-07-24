@@ -5,6 +5,7 @@ export interface MindNodeData extends Record<string, unknown> {
   isRoot: boolean
   folded: boolean
   childCount: number
+  shape: "text" | "underline" | "rounded-rectangle" | "rectangle" | "ellipse"
 }
 
 export function MindNodeView({ data, selected }: NodeProps) {
@@ -14,6 +15,7 @@ export function MindNodeView({ data, selected }: NodeProps) {
       className={[
         "mind-node",
         nodeData.isRoot ? "mind-node--root" : "",
+        `mind-node--${nodeData.shape}`,
         selected ? "mind-node--selected" : "",
       ]
         .filter(Boolean)

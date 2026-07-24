@@ -1,0 +1,101 @@
+import type { DocumentTheme } from "../../domain/document/types"
+
+export const builtInThemes: readonly DocumentTheme[] = [
+  {
+    id: "quiet-light",
+    name: "晨雾",
+    canvasColor: "#f1f2f7",
+    rootStyle: {
+      shape: "rounded-rectangle",
+      backgroundColor: "#ffffff",
+      color: "#383c43",
+      borderColor: "#dfe2e7",
+      fontWeight: 650,
+    },
+    nodeStyle: {
+      shape: "underline",
+      color: "#555a63",
+      branchColor: "#4da9cf",
+      branchStyle: "curve",
+      branchWidth: 2,
+    },
+  },
+  {
+    id: "paper-notes",
+    name: "纸上笔记",
+    canvasColor: "#f5f1e9",
+    rootStyle: {
+      shape: "rectangle",
+      backgroundColor: "#fffdf8",
+      color: "#302e2a",
+      borderColor: "#c9c1b4",
+      fontWeight: 650,
+    },
+    nodeStyle: {
+      shape: "text",
+      color: "#4d4942",
+      branchColor: "#9a654d",
+      branchStyle: "elbow",
+      branchWidth: 1.5,
+    },
+  },
+  {
+    id: "field-notes",
+    name: "林间",
+    canvasColor: "#edf2ee",
+    rootStyle: {
+      shape: "ellipse",
+      backgroundColor: "#f9fbf7",
+      color: "#263c32",
+      borderColor: "#7b9c87",
+      fontWeight: 650,
+    },
+    nodeStyle: {
+      shape: "rounded-rectangle",
+      backgroundColor: "#f8faf6",
+      color: "#334d40",
+      borderColor: "#bdcbbf",
+      branchColor: "#709b7c",
+      branchStyle: "curve",
+      branchWidth: 2,
+    },
+  },
+  {
+    id: "signal",
+    name: "信号",
+    canvasColor: "#f4f0ec",
+    rootStyle: {
+      shape: "rounded-rectangle",
+      backgroundColor: "#f5c451",
+      color: "#25282c",
+      borderColor: "#25282c",
+      fontWeight: 700,
+    },
+    nodeStyle: {
+      shape: "underline",
+      color: "#30343a",
+      branchColor: "#d65f50",
+      branchStyle: "straight",
+      branchWidth: 2,
+    },
+  },
+  {
+    id: "graphite",
+    name: "石墨",
+    canvasColor: "#24272b",
+    rootStyle: {
+      shape: "rounded-rectangle",
+      backgroundColor: "#f0eee8",
+      color: "#24272b",
+      borderColor: "#f0eee8",
+      fontWeight: 680,
+    },
+    nodeStyle: {
+      shape: "underline",
+      color: "#f0eee8",
+      branchColor: "#e1745d",
+      branchStyle: "curve",
+      branchWidth: 2,
+    },
+  },
+]

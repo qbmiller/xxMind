@@ -11,3 +11,4 @@ test-results/
 coverage/
 *.tsbuildinfo
 .playwright-cli/
+output/playwright/

@@ -28,17 +28,31 @@
   font-size: 13px;
   line-height: 1.35;
   text-align: center;
-  background: rgba(255, 255, 255, 0.72);
-  border-bottom: 2px solid #61b9df;
+  background: transparent;
+  border: 0;
 }
 
 .mind-node--root {
-  color: #3f434a;
   font-weight: 560;
-  background: #fff;
-  border: 1px solid #e0e2e7;
-  border-radius: 6px;
   box-shadow: 0 4px 14px rgba(40, 44, 54, 0.08);
+}
+
+.mind-node--underline {
+  border-bottom: 2px solid var(--node-branch-color, #61b9df);
+}
+
+.mind-node--rounded-rectangle {
+  border: 1px solid;
+  border-radius: 6px;
+}
+
+.mind-node--rectangle {
+  border: 1px solid;
+}
+
+.mind-node--ellipse {
+  border: 1px solid;
+  border-radius: 999px;
 }
 
 .mind-node--selected {
@@ -92,22 +106,6 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .mind-canvas {
-    --canvas-bg: #292b31;
-    --canvas-dot: #484c55;
-  }
-
-  .mind-node {
-    color: #d3d5da;
-    background: rgba(54, 57, 64, 0.82);
-  }
-
-  .mind-node--root {
-    color: #f0f1f3;
-    background: #373a40;
-    border-color: #50535b;
-  }
-
   .mind-node__fold,
   .mind-canvas .react-flow__controls-button {
     color: #d4d6da;

@@ -1,5 +1,6 @@
 import type {
   Association,
+  DocumentTheme,
   MindDocument,
   MindNode,
   NodeStyle,
@@ -37,6 +38,10 @@ export type DocumentCommand =
       type: "root/move"
       nodeId: string
       position: { x: number; y: number }
+    }
+  | {
+      type: "document/set-theme"
+      theme: DocumentTheme
     }
   | {
       type: "relation/create-association"
@@ -85,6 +90,9 @@ export function applyDocumentCommand(
       root.position = command.position
       return document
     }
+    case "document/set-theme":
+      document.theme = structuredClone(command.theme)
+      return document
     case "relation/create-association":
       requireNode(document, command.association.sourceNodeId)
       requireNode(document, command.association.targetNodeId)

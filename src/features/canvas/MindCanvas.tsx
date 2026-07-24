@@ -9,7 +9,12 @@ import {
   type Node,
   type NodeTypes,
 } from "@xyflow/react"
-import { useEffect, useRef } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type CSSProperties,
+} from "react"
 import type { MindDocument } from "../../domain/document/types"
 import { requestDocumentLayout } from "../layout/layoutClient"
 import type {
@@ -27,6 +32,7 @@ interface MindCanvasProps {
   document: MindDocument
   layoutDocument?: LayoutDocument
   onRootMove?: (rootId: string, position: { x: number; y: number }) => void
+  onSelectionChange?: (nodeIds: string[]) => void
 }
 
 type MindFlowNode = Node<MindNodeData, "mindNode">
@@ -35,10 +41,17 @@ export function MindCanvas({
   document,
   layoutDocument = requestDocumentLayout,
   onRootMove,
+  onSelectionChange,
 }: MindCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<MindFlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const dragPosition = useRef<{ id: string; x: number; y: number } | null>(null)
+  const handleSelectionChange = useCallback(
+    ({ nodes: selectedNodes }: { nodes: MindFlowNode[] }) => {
+      onSelectionChange?.(selectedNodes.map((node) => node.id))
+    },
+    [onSelectionChange],
+  )
 
   useEffect(() => {
     let active = true
@@ -56,7 +69,17 @@ export function MindCanvas({
   }, [document, layoutDocument, setEdges, setNodes])
 
   return (
-    <div className="mind-canvas" role="application" aria-label="思维导图画布">
+    <div
+      className="mind-canvas"
+      role="application"
+      aria-label="思维导图画布"
+      style={
+        {
+          "--canvas-bg": document.theme.canvasColor,
+          "--canvas-dot": dotColor(document.theme.canvasColor),
+        } as CSSProperties
+      }
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -105,6 +128,7 @@ export function MindCanvas({
           }
           dragPosition.current = null
         }}
+        onSelectionChange={handleSelectionChange}
         fitView
         fitViewOptions={{ padding: 0.28, maxZoom: 1.15 }}
         minZoom={0.15}
@@ -141,6 +165,11 @@ function toFlowElements(
 
   const nodes = Object.values(layout.nodes).map<MindFlowNode>((layoutNode) => {
     const node = document.nodes[layoutNode.id]
+    const isRootNode = rootIds.has(node.id)
+    const themeStyle = isRootNode
+      ? document.theme.rootStyle
+      : document.theme.nodeStyle
+    const resolvedStyle = { ...themeStyle, ...node.style }
     return {
       id: node.id,
       type: "mindNode",
@@ -149,13 +178,23 @@ function toFlowElements(
       selected: false,
       data: {
         label: node.text.plainText,
-        isRoot: rootIds.has(node.id),
+        isRoot: isRootNode,
         folded: node.folded,
         childCount: childCounts.get(node.id) ?? 0,
+        shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "underline"),
       },
       style: {
         width: layoutNode.width,
         minHeight: layoutNode.height,
+        color: resolvedStyle.color,
+        backgroundColor: resolvedStyle.backgroundColor,
+        borderColor: resolvedStyle.borderColor,
+        fontFamily: resolvedStyle.fontFamily,
+        fontSize: resolvedStyle.fontSize,
+        fontWeight: resolvedStyle.fontWeight,
+        textAlign: resolvedStyle.textAlign,
+        ["--node-branch-color" as string]:
+          resolvedStyle.branchColor ?? "#55b5dc",
       },
     }
   })
@@ -177,6 +216,21 @@ function toFlowElements(
   })
 
   return { nodes, edges }
+}
+
+function dotColor(canvasColor: string): string {
+  const hex = canvasColor.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i)
+  if (!hex) {
+    return "rgba(112, 118, 130, 0.28)"
+  }
+  const luminance =
+    (Number.parseInt(hex[1], 16) * 0.2126 +
+      Number.parseInt(hex[2], 16) * 0.7152 +
+      Number.parseInt(hex[3], 16) * 0.0722) /
+    255
+  return luminance < 0.45
+    ? "rgba(255, 255, 255, 0.16)"
+    : "rgba(91, 98, 112, 0.22)"
 }
 
 function isRoot(document: MindDocument, nodeId: string): boolean {
