@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest"
+import { createMindDocument, createMindNode } from "../../document/factory"
+import {
+  createAssociation,
+  createSummary,
+} from "../relationCommands"
+import {
+  createNode,
+  deleteSubtree,
+  editNodeText,
+  reparentNode,
+} from "../nodeCommands"
+import { setNodeStyle } from "../styleCommands"
+import { createDocumentStore } from "../../../state/documentStore"
+
+function createStore() {
+  return createDocumentStore(
+    createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    }),
+  )
+}
+
+describe("document command history", () => {
+  it("creates a child and moves through undo and redo", () => {
+    const store = createStore()
+
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "child-1",
+          parentId: "root-1",
+          text: "第一个子节点",
+        }),
+      ),
+    )
+
+    expect(store.getState().document.nodes["child-1"]?.parentId).toBe("root-1")
+    expect(store.getState()).toMatchObject({
+      isDirty: true,
+      canUndo: true,
+      canRedo: false,
+    })
+
+    store.getState().undo()
+
+    expect(store.getState().document.nodes["child-1"]).toBeUndefined()
+    expect(store.getState()).toMatchObject({
+      isDirty: false,
+      canUndo: false,
+      canRedo: true,
+    })
+
+    store.getState().redo()
+
+    expect(store.getState().document.nodes["child-1"]?.text.plainText).toBe(
+      "第一个子节点",
+    )
+  })
+
+  it("tracks an explicit save point across edits and undo", () => {
+    const store = createStore()
+    store.getState().execute(editNodeText("root-1", "已保存标题"))
+    store.getState().markSaved()
+
+    expect(store.getState().isDirty).toBe(false)
+
+    store.getState().execute(editNodeText("root-1", "未保存标题"))
+    expect(store.getState().isDirty).toBe(true)
+
+    store.getState().undo()
+    expect(store.getState().document.nodes["root-1"].text.plainText).toBe(
+      "已保存标题",
+    )
+    expect(store.getState().isDirty).toBe(false)
+  })
+
+  it("invalidates redo after executing a new command", () => {
+    const store = createStore()
+    store.getState().execute(editNodeText("root-1", "第一次编辑"))
+    store.getState().undo()
+    store.getState().execute(editNodeText("root-1", "另一条分支"))
+
+    expect(store.getState().canRedo).toBe(false)
+    store.getState().redo()
+    expect(store.getState().document.nodes["root-1"].text.plainText).toBe(
+      "另一条分支",
+    )
+  })
+
+  it("deletes a subtree and cleans relations that reference it", () => {
+    const store = createStore()
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "child",
+          parentId: "root-1",
+          text: "子节点",
+        }),
+      ),
+    )
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "grandchild",
+          parentId: "child",
+          text: "孙节点",
+        }),
+      ),
+    )
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "summary-node",
+          text: "总结",
+        }),
+        {
+          nodeId: "summary-node",
+          position: { x: 320, y: 240 },
+          layout: "right",
+        },
+      ),
+    )
+    store.getState().execute(
+      createAssociation({
+        id: "association",
+        sourceNodeId: "root-1",
+        targetNodeId: "grandchild",
+        label: "关联",
+        style: {},
+      }),
+    )
+    store.getState().execute(
+      createSummary({
+        id: "summary",
+        memberNodeIds: ["child", "grandchild"],
+        summaryNodeId: "summary-node",
+        direction: "right",
+        style: {},
+      }),
+    )
+
+    store.getState().execute(deleteSubtree("child"))
+
+    expect(store.getState().document.nodes.child).toBeUndefined()
+    expect(store.getState().document.nodes.grandchild).toBeUndefined()
+    expect(store.getState().document.associations).toEqual([])
+    expect(store.getState().document.summaries).toEqual([])
+  })
+
+  it("rejects reparenting a node below its descendant", () => {
+    const store = createStore()
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "child",
+          parentId: "root-1",
+        }),
+      ),
+    )
+
+    expect(() =>
+      store.getState().execute(reparentNode("root-1", "child", 0)),
+    ).toThrow(/descendant/i)
+  })
+
+  it("applies a style patch to multiple selected nodes", () => {
+    const store = createStore()
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "child",
+          parentId: "root-1",
+        }),
+      ),
+    )
+
+    store.getState().execute(
+      setNodeStyle(["root-1", "child"], {
+        branchColor: "#43a9cf",
+        branchStyle: "curve",
+      }),
+    )
+
+    expect(store.getState().document.nodes["root-1"].style).toMatchObject({
+      branchColor: "#43a9cf",
+    })
+    expect(store.getState().document.nodes.child.style).toMatchObject({
+      branchStyle: "curve",
+    })
+  })
+})

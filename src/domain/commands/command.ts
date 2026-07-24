@@ -1,0 +1,251 @@
+import type {
+  Association,
+  MindDocument,
+  MindNode,
+  NodeStyle,
+  RootTopic,
+  SummaryRelation,
+} from "../document/types"
+
+export type DocumentCommand =
+  | {
+      type: "node/create"
+      node: MindNode
+      root?: RootTopic
+    }
+  | {
+      type: "node/edit-text"
+      nodeId: string
+      plainText: string
+    }
+  | {
+      type: "node/delete-subtree"
+      nodeId: string
+    }
+  | {
+      type: "node/reparent"
+      nodeId: string
+      parentId: string
+      order: number
+    }
+  | {
+      type: "node/set-style"
+      nodeIds: string[]
+      patch: NodeStyle
+    }
+  | {
+      type: "relation/create-association"
+      association: Association
+    }
+  | {
+      type: "relation/create-summary"
+      summary: SummaryRelation
+    }
+
+export function applyDocumentCommand(
+  current: MindDocument,
+  command: DocumentCommand,
+): MindDocument {
+  const document = structuredClone(current)
+
+  switch (command.type) {
+    case "node/create":
+      applyCreateNode(document, command.node, command.root)
+      return document
+    case "node/edit-text":
+      requireNode(document, command.nodeId).text = {
+        plainText: command.plainText,
+        marks: [],
+      }
+      return document
+    case "node/delete-subtree":
+      applyDeleteSubtree(document, command.nodeId)
+      return document
+    case "node/reparent":
+      applyReparent(document, command.nodeId, command.parentId, command.order)
+      return document
+    case "node/set-style":
+      for (const nodeId of command.nodeIds) {
+        const node = requireNode(document, nodeId)
+        node.style = { ...node.style, ...command.patch }
+      }
+      return document
+    case "relation/create-association":
+      requireNode(document, command.association.sourceNodeId)
+      requireNode(document, command.association.targetNodeId)
+      requireUnusedRelationId(document, command.association.id)
+      document.associations.push(command.association)
+      return document
+    case "relation/create-summary":
+      requireNode(document, command.summary.summaryNodeId)
+      for (const nodeId of command.summary.memberNodeIds) {
+        requireNode(document, nodeId)
+      }
+      requireUnusedRelationId(document, command.summary.id)
+      document.summaries.push(command.summary)
+      return document
+  }
+}
+
+function applyCreateNode(
+  document: MindDocument,
+  inputNode: MindNode,
+  root?: RootTopic,
+): void {
+  if (document.nodes[inputNode.id]) {
+    throw new Error(`Node ${inputNode.id} already exists`)
+  }
+
+  const node = structuredClone(inputNode)
+  if (node.parentId === null) {
+    if (!root || root.nodeId !== node.id) {
+      throw new Error("A root descriptor is required when creating a root node")
+    }
+    document.nodes[node.id] = node
+    document.roots.push(structuredClone(root))
+    return
+  }
+
+  requireNode(document, node.parentId)
+  const siblings = childrenOf(document, node.parentId)
+  const insertionOrder = clampOrder(node.order, siblings.length)
+
+  for (const sibling of siblings) {
+    if (sibling.order >= insertionOrder) {
+      sibling.order += 1
+    }
+  }
+
+  node.order = insertionOrder
+  document.nodes[node.id] = node
+}
+
+function applyDeleteSubtree(document: MindDocument, nodeId: string): void {
+  requireNode(document, nodeId)
+  const deletedIds = new Set<string>([nodeId])
+  let foundNewNode = true
+
+  while (foundNewNode) {
+    foundNewNode = false
+    for (const node of Object.values(document.nodes)) {
+      if (
+        node.parentId &&
+        deletedIds.has(node.parentId) &&
+        !deletedIds.has(node.id)
+      ) {
+        deletedIds.add(node.id)
+        foundNewNode = true
+      }
+    }
+  }
+
+  const affectedParents = new Set<string>()
+  for (const deletedId of deletedIds) {
+    const parentId = document.nodes[deletedId]?.parentId
+    if (parentId && !deletedIds.has(parentId)) {
+      affectedParents.add(parentId)
+    }
+    delete document.nodes[deletedId]
+  }
+
+  document.roots = document.roots.filter(
+    (root) => !deletedIds.has(root.nodeId),
+  )
+  document.associations = document.associations.filter(
+    (association) =>
+      !deletedIds.has(association.sourceNodeId) &&
+      !deletedIds.has(association.targetNodeId),
+  )
+  document.summaries = document.summaries.flatMap((summary) => {
+    if (deletedIds.has(summary.summaryNodeId)) {
+      return []
+    }
+    const remainingMembers = summary.memberNodeIds.filter(
+      (memberId) => !deletedIds.has(memberId),
+    )
+    return remainingMembers.length === 0
+      ? []
+      : [{ ...summary, memberNodeIds: remainingMembers }]
+  })
+
+  for (const parentId of affectedParents) {
+    normalizeChildren(document, parentId)
+  }
+}
+
+function applyReparent(
+  document: MindDocument,
+  nodeId: string,
+  parentId: string,
+  requestedOrder: number,
+): void {
+  const node = requireNode(document, nodeId)
+  requireNode(document, parentId)
+
+  let ancestorId: string | null = parentId
+  while (ancestorId) {
+    if (ancestorId === nodeId) {
+      throw new Error(`Cannot reparent node ${nodeId} below its descendant`)
+    }
+    ancestorId = document.nodes[ancestorId]?.parentId ?? null
+  }
+
+  const oldParentId = node.parentId
+  document.roots = document.roots.filter((root) => root.nodeId !== nodeId)
+  node.parentId = parentId
+  node.order = requestedOrder
+
+  if (oldParentId) {
+    normalizeChildren(document, oldParentId)
+  }
+
+  const siblings = childrenOf(document, parentId)
+    .filter((sibling) => sibling.id !== nodeId)
+    .sort((left, right) => left.order - right.order)
+  const insertionOrder = clampOrder(requestedOrder, siblings.length)
+  siblings.splice(insertionOrder, 0, node)
+  siblings.forEach((sibling, order) => {
+    sibling.order = order
+  })
+}
+
+function requireNode(document: MindDocument, nodeId: string): MindNode {
+  const node = document.nodes[nodeId]
+  if (!node) {
+    throw new Error(`Node ${nodeId} does not exist`)
+  }
+  return node
+}
+
+function childrenOf(document: MindDocument, parentId: string): MindNode[] {
+  return Object.values(document.nodes).filter(
+    (node) => node.parentId === parentId,
+  )
+}
+
+function normalizeChildren(document: MindDocument, parentId: string): void {
+  childrenOf(document, parentId)
+    .sort((left, right) => left.order - right.order)
+    .forEach((node, order) => {
+      node.order = order
+    })
+}
+
+function clampOrder(order: number, siblingCount: number): number {
+  if (!Number.isInteger(order) || order < 0) {
+    throw new Error(`Node order must be a non-negative integer: ${order}`)
+  }
+  return Math.min(order, siblingCount)
+}
+
+function requireUnusedRelationId(
+  document: MindDocument,
+  relationId: string,
+): void {
+  if (
+    document.associations.some((relation) => relation.id === relationId) ||
+    document.summaries.some((relation) => relation.id === relationId)
+  ) {
+    throw new Error(`Relation ${relationId} already exists`)
+  }
+}
