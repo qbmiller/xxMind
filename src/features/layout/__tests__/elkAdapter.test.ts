@@ -95,4 +95,30 @@ describe("ELK mind document layout", () => {
       ]),
     )
   })
+
+  it.each([
+    ["top", 200, 130],
+    ["bottom", 200, 130],
+    ["left", 290, 110],
+    ["right", 290, 110],
+  ] as const)("reserves stable node bounds for a %s image", async (
+    position,
+    minimumWidth,
+    minimumHeight,
+  ) => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes["root-1"].image = {
+      assetId: "asset-1",
+      position,
+      width: 180,
+    }
+
+    const result = await layoutMindDocument(document)
+
+    expect(result.nodes["root-1"].width).toBeGreaterThanOrEqual(minimumWidth)
+    expect(result.nodes["root-1"].height).toBeGreaterThanOrEqual(minimumHeight)
+  })
 })

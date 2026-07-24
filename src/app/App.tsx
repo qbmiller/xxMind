@@ -2,31 +2,57 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
 import { useStore } from "zustand"
+import {
+  attachNodeImage,
+  setNodeImageLayout,
+} from "../domain/commands/assetCommands"
 import { pasteClipboardContent } from "../domain/commands/clipboardCommands"
 import { editNodeText } from "../domain/commands/nodeCommands"
+import {
+  createAssociation,
+  createSummaryWithNode,
+} from "../domain/commands/relationCommands"
 import { moveRootTopic } from "../domain/commands/rootCommands"
 import { setNodeStyle } from "../domain/commands/styleCommands"
 import { setDocumentTheme } from "../domain/commands/themeCommands"
-import { createMindDocument } from "../domain/document/factory"
-import type { DocumentViewState } from "../domain/document/types"
+import {
+  createMindDocument,
+  createMindNode,
+} from "../domain/document/factory"
+import type {
+  DocumentViewState,
+  MindDocument,
+  MindNode,
+  SummaryDirection,
+} from "../domain/document/types"
+import {
+  importImageFile,
+  nativeAssetObjectUrl,
+} from "../features/assets/imageImport"
 import { MindCanvas } from "../features/canvas/MindCanvas"
 import {
+  XXMIND_CLIPBOARD_MIME,
   createClipboardBundle,
   parseClipboardContent,
-  readClipboardContent,
   writeClipboardBundle,
 } from "../features/clipboard/clipboard"
 import { resolveKeyboardAction } from "../features/editor/keyboardCommands"
 import { OutlineView } from "../features/outline/OutlineView"
+import { AssociationEditor } from "../features/relations/AssociationEditor"
+import { SummaryEditor } from "../features/relations/SummaryEditor"
+import type { NativeAsset } from "../io/nativeDocument"
 import { createDocumentStore } from "../state/documentStore"
 import { Inspector } from "./shell/Inspector"
 import { StatusBar } from "./shell/StatusBar"
 import { Toolbar } from "./shell/Toolbar"
 import { ViewMenu } from "./shell/ViewMenu"
 import "./shell/shell.css"
+
+type ActiveRelationEditor = "association" | "summary" | null
 
 export function App() {
   const store = useMemo(
@@ -49,11 +75,80 @@ export function App() {
     document.view.mode,
   )
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([])
+  const [activeRelationEditor, setActiveRelationEditor] =
+    useState<ActiveRelationEditor>(null)
+  const [assetUrls, setAssetUrls] = useState<Record<string, string>>({})
+  const assetUrlsRef = useRef<Record<string, string>>({})
+  const nativeAssetsRef = useRef<Record<string, NativeAsset>>({})
+  const imageInputRef = useRef<HTMLInputElement>(null)
   const handleSelectionChange = useCallback((nodeIds: string[]) => {
     setSelectedNodeIds((current) =>
       equalNodeIds(current, nodeIds) ? current : nodeIds,
     )
   }, [])
+  const attachImageFiles = useCallback(
+    async (files: File[]) => {
+      const targetNodeId = selectedNodeIds[0]
+      const file = files.find((candidate) =>
+        candidate.type.startsWith("image/"),
+      )
+      if (!targetNodeId || selectedNodeIds.length !== 1 || !file) {
+        return
+      }
+      const imported = await importImageFile(file)
+      nativeAssetsRef.current[imported.asset.id] = imported.nativeAsset
+      let imageUrl = assetUrlsRef.current[imported.asset.id]
+      if (!imageUrl) {
+        imageUrl = nativeAssetObjectUrl(imported.asset, imported.nativeAsset)
+        assetUrlsRef.current[imported.asset.id] = imageUrl
+        setAssetUrls({ ...assetUrlsRef.current })
+      }
+      store.getState().execute(
+        attachNodeImage(
+          targetNodeId,
+          imported.asset,
+          {
+            assetId: imported.asset.id,
+            position: "top",
+            width: 180,
+          },
+        ),
+      )
+    },
+    [selectedNodeIds, store],
+  )
+  const pasteContent = useCallback(
+    (content: {
+      structured?: string
+      markdown?: string
+      plainText?: string
+    }) => {
+      const targetNodeId =
+        selectedNodeIds[0] ?? document.roots[0]?.nodeId
+      if (!targetNodeId) {
+        return
+      }
+      const pasted = parseClipboardContent(content, targetNodeId)
+      if (pasted.nodes.length === 0) {
+        return
+      }
+      store
+        .getState()
+        .execute(
+          pasteClipboardContent(
+            pasted.nodes,
+            pasted.associations,
+            pasted.summaries,
+          ),
+        )
+      handleSelectionChange(
+        pasted.nodes
+          .filter((node) => node.parentId === targetNodeId)
+          .map((node) => node.id),
+      )
+    },
+    [document.roots, handleSelectionChange, selectedNodeIds, store],
+  )
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -80,37 +175,6 @@ export function App() {
         ).catch(() => undefined)
         return
       }
-      if (modifier && event.key.toLowerCase() === "v") {
-        const targetNodeId =
-          selectedNodeIds[0] ?? document.roots[0]?.nodeId
-        if (!targetNodeId) {
-          return
-        }
-        event.preventDefault()
-        void readClipboardContent()
-          .then((content) => {
-            const pasted = parseClipboardContent(content, targetNodeId)
-            if (pasted.nodes.length === 0) {
-              return
-            }
-            store
-              .getState()
-              .execute(
-                pasteClipboardContent(
-                  pasted.nodes,
-                  pasted.associations,
-                  pasted.summaries,
-                ),
-              )
-            handleSelectionChange(
-              pasted.nodes
-                .filter((node) => node.parentId === targetNodeId)
-                .map((node) => node.id),
-            )
-          })
-          .catch(() => undefined)
-        return
-      }
       if (modifier || selectedNodeIds.length !== 1) {
         return
       }
@@ -134,10 +198,52 @@ export function App() {
         handleSelectionChange([action.selectNodeId])
       }
     }
+    const handlePaste = (event: ClipboardEvent) => {
+      if (isTextEntryTarget(event.target) || !event.clipboardData) {
+        return
+      }
+      const files = Array.from(event.clipboardData.files).filter((file) =>
+        file.type.startsWith("image/"),
+      )
+      if (files.length > 0) {
+        event.preventDefault()
+        void attachImageFiles(files).catch(() => undefined)
+        return
+      }
+      const structured = event.clipboardData.getData(
+        XXMIND_CLIPBOARD_MIME,
+      )
+      const markdown = event.clipboardData.getData("text/markdown")
+      const plainText = event.clipboardData.getData("text/plain")
+      if (structured || markdown || plainText) {
+        event.preventDefault()
+        pasteContent({ structured, markdown, plainText })
+      }
+    }
 
     window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [document, handleSelectionChange, selectedNodeIds, store])
+    window.addEventListener("paste", handlePaste)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("paste", handlePaste)
+    }
+  }, [
+    attachImageFiles,
+    document,
+    handleSelectionChange,
+    pasteContent,
+    selectedNodeIds,
+    store,
+  ])
+
+  useEffect(
+    () => () => {
+      for (const url of Object.values(assetUrlsRef.current)) {
+        URL.revokeObjectURL(url)
+      }
+    },
+    [],
+  )
 
   return (
     <main className="app-shell">
@@ -148,10 +254,29 @@ export function App() {
         viewMenuOpen={viewMenuOpen}
         canUndo={canUndo}
         canRedo={canRedo}
+        canCreateAssociation={selectedNodeIds.length === 2}
+        canCreateSummary={selectedNodeIds.length > 0}
+        canAttachImage={selectedNodeIds.length === 1}
         onInspectorToggle={() => setInspectorOpen((open) => !open)}
         onViewMenuToggle={() => setViewMenuOpen((open) => !open)}
         onUndo={() => store.getState().undo()}
         onRedo={() => store.getState().redo()}
+        onAssociation={() => setActiveRelationEditor("association")}
+        onSummary={() => setActiveRelationEditor("summary")}
+        onImage={() => imageInputRef.current?.click()}
+      />
+      <input
+        ref={imageInputRef}
+        className="sr-only"
+        type="file"
+        accept="image/*"
+        aria-label="选择图片文件"
+        onChange={(event) => {
+          void attachImageFiles(Array.from(event.target.files ?? [])).catch(
+            () => undefined,
+          )
+          event.target.value = ""
+        }}
       />
       <section
         className={[
@@ -174,8 +299,12 @@ export function App() {
         {viewMode === "mindmap" ? (
           <MindCanvas
             document={document}
+            assetUrls={assetUrls}
             selectedNodeIds={selectedNodeIds}
             onSelectionChange={handleSelectionChange}
+            onImageFiles={(files) => {
+              void attachImageFiles(files).catch(() => undefined)
+            }}
             onNodeTextEdit={(nodeId, value) => {
               store.getState().execute(editNodeText(nodeId, value))
             }}
@@ -205,6 +334,13 @@ export function App() {
                   .execute(setNodeStyle(selectedNodeIds, patch))
               }
             }}
+            onImageChange={(patch) => {
+              if (selectedNodeIds.length === 1) {
+                store
+                  .getState()
+                  .execute(setNodeImageLayout(selectedNodeIds, patch))
+              }
+            }}
           />
         ) : null}
         <StatusBar
@@ -213,8 +349,130 @@ export function App() {
           nodeCount={Object.keys(document.nodes).length}
         />
       </section>
+      {activeRelationEditor === "association" &&
+      selectedNodeIds.length === 2 ? (
+        <div className="relation-dialog-backdrop">
+          <div
+            className="relation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="创建关联"
+          >
+            <AssociationEditor
+              sourceLabel={document.nodes[selectedNodeIds[0]].text.plainText}
+              targetLabel={document.nodes[selectedNodeIds[1]].text.plainText}
+              onCancel={() => setActiveRelationEditor(null)}
+              onCreate={(label) => {
+                store.getState().execute(
+                  createAssociation({
+                    id: crypto.randomUUID(),
+                    sourceNodeId: selectedNodeIds[0],
+                    targetNodeId: selectedNodeIds[1],
+                    label,
+                    style: { endArrow: "arrow" },
+                  }),
+                )
+                setActiveRelationEditor(null)
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+      {activeRelationEditor === "summary" &&
+      selectedNodeIds.length > 0 ? (
+        <div className="relation-dialog-backdrop">
+          <div
+            className="relation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="创建总结"
+          >
+            <SummaryEditor
+              memberCount={selectedNodeIds.length}
+              onCancel={() => setActiveRelationEditor(null)}
+              onCreate={({ text, direction }) => {
+                const nodeId = crypto.randomUUID()
+                store.getState().execute(
+                  createSummaryWithNode(
+                    createMindNode({
+                      id: nodeId,
+                      order: document.roots.length,
+                      text,
+                    }),
+                    {
+                      nodeId,
+                      position: summaryPosition(
+                        document,
+                        selectedNodeIds,
+                        direction,
+                      ),
+                      layout: "right",
+                    },
+                    {
+                      id: crypto.randomUUID(),
+                      memberNodeIds: selectedNodeIds,
+                      summaryNodeId: nodeId,
+                      direction,
+                      style: {},
+                    },
+                  ),
+                )
+                handleSelectionChange([nodeId])
+                setActiveRelationEditor(null)
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
     </main>
   )
+}
+
+function summaryPosition(
+  document: MindDocument,
+  memberNodeIds: string[],
+  direction: SummaryDirection,
+): { x: number; y: number } {
+  const rootPositions = document.roots
+    .filter((root) =>
+      memberNodeIds.some(
+        (nodeId) => rootForNode(document, nodeId) === root.nodeId,
+      ),
+    )
+    .map((root) => root.position)
+  const positions =
+    rootPositions.length > 0
+      ? rootPositions
+      : document.roots.map((root) => root.position)
+  const center = positions.reduce(
+    (value, position) => ({
+      x: value.x + position.x / positions.length,
+      y: value.y + position.y / positions.length,
+    }),
+    { x: 0, y: 0 },
+  )
+  const offset = {
+    left: { x: -360, y: 0 },
+    right: { x: 360, y: 0 },
+    top: { x: 0, y: -220 },
+    bottom: { x: 0, y: 220 },
+  }[direction]
+  return { x: center.x + offset.x, y: center.y + offset.y }
+}
+
+function rootForNode(document: MindDocument, nodeId: string): string | null {
+  let currentId: string | null = nodeId
+  while (currentId) {
+    const node: MindNode | undefined = document.nodes[currentId]
+    if (!node) {
+      return null
+    }
+    if (node.parentId === null) {
+      return node.id
+    }
+    currentId = node.parentId
+  }
+  return null
 }
 
 function equalNodeIds(left: string[], right: string[]): boolean {

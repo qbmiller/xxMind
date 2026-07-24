@@ -16,6 +16,7 @@ let elkInstance: ElkInstance | null = null
 const DEFAULT_NODE_HEIGHT = 38
 const MIN_NODE_WIDTH = 96
 const MAX_NODE_WIDTH = 280
+const MAX_IMAGE_WIDTH = 240
 
 export async function layoutMindDocument(
   document: MindDocument,
@@ -209,7 +210,24 @@ function measureNode(
     Math.max(MIN_NODE_WIDTH, longestLine * 7.2 + horizontalPadding),
   )
   const height = Math.max(DEFAULT_NODE_HEIGHT, lines.length * 20 + 16)
-  return { width, height }
+  if (!node.image) {
+    return { width, height }
+  }
+  const imageWidth = Math.min(
+    MAX_IMAGE_WIDTH,
+    Math.max(48, node.image.width),
+  )
+  const imageHeight = imageWidth * 0.6
+  if (node.image.position === "top" || node.image.position === "bottom") {
+    return {
+      width: Math.max(width, imageWidth + 20),
+      height: height + imageHeight + 8,
+    }
+  }
+  return {
+    width: width + imageWidth + 14,
+    height: Math.max(height, imageHeight + 14),
+  }
 }
 
 function treeEdgeId(source: string, target: string): string {

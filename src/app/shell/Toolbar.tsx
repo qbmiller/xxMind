@@ -1,8 +1,11 @@
 import {
   ChevronDown,
+  ImagePlus,
+  Link2,
   PanelRight,
   Redo2,
   Share2,
+  TextQuote,
   Undo2,
 } from "lucide-react"
 
@@ -13,10 +16,16 @@ interface ToolbarProps {
   viewMenuOpen: boolean
   canUndo?: boolean
   canRedo?: boolean
+  canCreateAssociation?: boolean
+  canCreateSummary?: boolean
+  canAttachImage?: boolean
   onInspectorToggle: () => void
   onViewMenuToggle: () => void
   onUndo?: () => void
   onRedo?: () => void
+  onAssociation?: () => void
+  onSummary?: () => void
+  onImage?: () => void
 }
 
 export function Toolbar({
@@ -26,10 +35,16 @@ export function Toolbar({
   viewMenuOpen,
   canUndo = false,
   canRedo = false,
+  canCreateAssociation = false,
+  canCreateSummary = false,
+  canAttachImage = false,
   onInspectorToggle,
   onViewMenuToggle,
   onUndo,
   onRedo,
+  onAssociation,
+  onSummary,
+  onImage,
 }: ToolbarProps) {
   const inspectorLabel = inspectorOpen ? "隐藏检查器" : "显示检查器"
 
@@ -78,6 +93,37 @@ export function Toolbar({
       </div>
 
       <div className="toolbar-actions">
+        <button
+          className="icon-button"
+          type="button"
+          title="创建关联"
+          aria-label="创建关联"
+          disabled={!canCreateAssociation}
+          onClick={onAssociation}
+        >
+          <Link2 size={17} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title="创建总结"
+          aria-label="创建总结"
+          disabled={!canCreateSummary}
+          onClick={onSummary}
+        >
+          <TextQuote size={17} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title="添加图片"
+          aria-label="添加图片"
+          disabled={!canAttachImage}
+          onClick={onImage}
+        >
+          <ImagePlus size={17} strokeWidth={1.65} aria-hidden="true" />
+        </button>
+        <span className="toolbar__divider" aria-hidden="true" />
         <button className="icon-button" type="button" title="导出" aria-label="导出">
           <Share2 size={18} strokeWidth={1.65} aria-hidden="true" />
         </button>

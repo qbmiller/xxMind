@@ -22,4 +22,35 @@ describe("Toolbar", () => {
 
     expect(onInspectorToggle).toHaveBeenCalledOnce()
   })
+
+  it("exposes relation, summary, and image tools for the current selection", async () => {
+    const user = userEvent.setup()
+    const onAssociation = vi.fn()
+    const onSummary = vi.fn()
+    const onImage = vi.fn()
+    render(
+      <Toolbar
+        documentTitle="产品路线"
+        isDirty
+        inspectorOpen
+        viewMenuOpen={false}
+        canCreateAssociation
+        canCreateSummary
+        canAttachImage
+        onAssociation={onAssociation}
+        onSummary={onSummary}
+        onImage={onImage}
+        onInspectorToggle={() => undefined}
+        onViewMenuToggle={() => undefined}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "创建关联" }))
+    await user.click(screen.getByRole("button", { name: "创建总结" }))
+    await user.click(screen.getByRole("button", { name: "添加图片" }))
+
+    expect(onAssociation).toHaveBeenCalledOnce()
+    expect(onSummary).toHaveBeenCalledOnce()
+    expect(onImage).toHaveBeenCalledOnce()
+  })
 })

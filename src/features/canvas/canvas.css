@@ -17,6 +17,34 @@
   font-family: inherit;
 }
 
+.association-edge {
+  opacity: 0.9;
+}
+
+.association-label {
+  position: absolute;
+  z-index: 3;
+  padding: 2px 5px;
+  color: #515762;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--canvas-bg) 88%, transparent);
+  border-radius: 3px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.summary-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
 .mind-node {
   position: relative;
   display: flex;

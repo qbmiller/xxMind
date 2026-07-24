@@ -3,6 +3,7 @@ import { createMindDocument, createMindNode } from "../../document/factory"
 import {
   createAssociation,
   createSummary,
+  createSummaryWithNode,
 } from "../relationCommands"
 import {
   createNode,
@@ -15,6 +16,8 @@ import { moveRootTopic } from "../rootCommands"
 import { createDocumentStore } from "../../../state/documentStore"
 import { setDocumentTheme } from "../themeCommands"
 import { pasteClipboardContent } from "../clipboardCommands"
+import { attachNodeImage } from "../assetCommands"
+import { setNodeImageLayout } from "../assetCommands"
 
 function createStore() {
   return createDocumentStore(
@@ -267,5 +270,111 @@ describe("document command history", () => {
     store.getState().undo()
     expect(store.getState().document.nodes["pasted-parent"]).toBeUndefined()
     expect(store.getState().document.nodes["pasted-child"]).toBeUndefined()
+  })
+
+  it("attaches an embedded image and asset as one undoable command", () => {
+    const store = createStore()
+
+    store.getState().execute(
+      attachNodeImage(
+        "root-1",
+        {
+          id: "asset-1",
+          mediaType: "image/png",
+          fileName: "roadmap.png",
+          byteLength: 3,
+          sha256: "abc123",
+        },
+        {
+          assetId: "asset-1",
+          position: "top",
+          width: 180,
+        },
+      ),
+    )
+
+    expect(store.getState().document.nodes["root-1"].image).toEqual({
+      assetId: "asset-1",
+      position: "top",
+      width: 180,
+    })
+    expect(store.getState().document.assets["asset-1"].fileName).toBe(
+      "roadmap.png",
+    )
+    store.getState().undo()
+    expect(store.getState().document.nodes["root-1"].image).toBeNull()
+    expect(store.getState().document.assets["asset-1"]).toBeUndefined()
+  })
+
+  it("changes image layout through undoable history", () => {
+    const store = createStore()
+    store.getState().execute(
+      attachNodeImage(
+        "root-1",
+        {
+          id: "asset-1",
+          mediaType: "image/png",
+          fileName: "roadmap.png",
+          byteLength: 3,
+          sha256: "abc123",
+        },
+        {
+          assetId: "asset-1",
+          position: "top",
+          width: 180,
+        },
+      ),
+    )
+    store.getState().markSaved()
+
+    store
+      .getState()
+      .execute(setNodeImageLayout(["root-1"], { position: "right", width: 220 }))
+
+    expect(store.getState().document.nodes["root-1"].image).toMatchObject({
+      position: "right",
+      width: 220,
+    })
+    store.getState().undo()
+    expect(store.getState().document.nodes["root-1"].image).toMatchObject({
+      position: "top",
+      width: 180,
+    })
+  })
+
+  it("creates a user-authored summary node and relation together", () => {
+    const store = createStore()
+    const summaryNode = createMindNode({
+      id: "summary-node",
+      text: "手动总结",
+    })
+
+    store.getState().execute(
+      createSummaryWithNode(
+        summaryNode,
+        {
+          nodeId: summaryNode.id,
+          position: { x: 360, y: 120 },
+          layout: "right",
+        },
+        {
+          id: "summary-1",
+          memberNodeIds: ["root-1"],
+          summaryNodeId: summaryNode.id,
+          direction: "right",
+          style: {},
+        },
+      ),
+    )
+
+    expect(store.getState().document.nodes["summary-node"].text.plainText).toBe(
+      "手动总结",
+    )
+    expect(store.getState().document.summaries[0].memberNodeIds).toEqual([
+      "root-1",
+    ])
+    store.getState().undo()
+    expect(store.getState().document.nodes["summary-node"]).toBeUndefined()
+    expect(store.getState().document.summaries).toEqual([])
   })
 })

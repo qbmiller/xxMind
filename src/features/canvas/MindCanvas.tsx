@@ -2,17 +2,21 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  MarkerType,
   ReactFlow,
+  ViewportPortal,
   useEdgesState,
   useNodesState,
   type Edge,
   type Node,
   type NodeTypes,
+  type ReactFlowInstance,
 } from "@xyflow/react"
 import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
 } from "react"
 import type { MindDocument } from "../../domain/document/types"
@@ -21,6 +25,14 @@ import type {
   LayoutDocument,
   LayoutResult,
 } from "../layout/types"
+import {
+  calculateSummaryGeometry,
+  type SummaryGeometry,
+} from "../relations/summaryGeometry"
+import {
+  resolveBranchEdgeType,
+  resolveNodeStyle,
+} from "../styles/styleResolver"
 import { MindNodeView, type MindNodeData } from "./MindNodeView"
 import "./canvas.css"
 
@@ -28,6 +40,7 @@ const nodeTypes: NodeTypes = {
   mindNode: MindNodeView,
 }
 const emptySelectedNodeIds: string[] = []
+const emptyAssetUrls: Record<string, string> = {}
 
 interface MindCanvasProps {
   document: MindDocument
@@ -36,9 +49,26 @@ interface MindCanvasProps {
   onSelectionChange?: (nodeIds: string[]) => void
   selectedNodeIds?: string[]
   onNodeTextEdit?: (nodeId: string, value: string) => void
+  assetUrls?: Record<string, string>
+  onImageFiles?: (files: File[]) => void
 }
 
 type MindFlowNode = Node<MindNodeData, "mindNode">
+
+interface AssociationLabelOverlay {
+  id: string
+  label: string
+  position: { x: number; y: number }
+}
+
+interface SummaryOverlay {
+  id: string
+  label: string
+  geometry: SummaryGeometry
+  color: string
+  width: number
+  dash: number[]
+}
 
 export function MindCanvas({
   document,
@@ -47,10 +77,20 @@ export function MindCanvas({
   onSelectionChange,
   selectedNodeIds = emptySelectedNodeIds,
   onNodeTextEdit,
+  assetUrls = emptyAssetUrls,
+  onImageFiles,
 }: MindCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<MindFlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+  const [associationLabels, setAssociationLabels] = useState<
+    AssociationLabelOverlay[]
+  >([])
+  const [summaryOverlays, setSummaryOverlays] = useState<SummaryOverlay[]>([])
   const dragPosition = useRef<{ id: string; x: number; y: number } | null>(null)
+  const flowInstance = useRef<ReactFlowInstance<MindFlowNode, Edge> | null>(
+    null,
+  )
+  const fittedLayoutSignature = useRef("")
   const handleSelectionChange = useCallback(
     ({ nodes: selectedNodes }: { nodes: MindFlowNode[] }) => {
       onSelectionChange?.(selectedNodes.map((node) => node.id))
@@ -60,6 +100,7 @@ export function MindCanvas({
 
   useEffect(() => {
     let active = true
+    let fitFrame: number | null = null
     void layoutDocument(document).then((layout) => {
       if (!active) {
         return
@@ -69,18 +110,36 @@ export function MindCanvas({
         layout,
         new Set(selectedNodeIds),
         onNodeTextEdit,
+        assetUrls,
       )
       setNodes(flow.nodes)
       setEdges(flow.edges)
+      setAssociationLabels(createAssociationLabels(document, layout))
+      setSummaryOverlays(createSummaryOverlays(document, layout))
+      const nextSignature = layoutSizeSignature(layout)
+      if (nextSignature !== fittedLayoutSignature.current) {
+        fittedLayoutSignature.current = nextSignature
+        fitFrame = window.requestAnimationFrame(() => {
+          flowInstance.current?.fitView({
+            padding: 0.28,
+            maxZoom: 1.15,
+            duration: 180,
+          })
+        })
+      }
     })
     return () => {
       active = false
+      if (fitFrame !== null) {
+        window.cancelAnimationFrame(fitFrame)
+      }
     }
   }, [
     document,
     layoutDocument,
     onNodeTextEdit,
     selectedNodeIds,
+    assetUrls,
     setEdges,
     setNodes,
   ])
@@ -90,6 +149,19 @@ export function MindCanvas({
       className="mind-canvas"
       role="application"
       aria-label="思维导图画布"
+      onDragOver={(event) => {
+        if (hasImageFiles(event.dataTransfer.files)) {
+          event.preventDefault()
+          event.dataTransfer.dropEffect = "copy"
+        }
+      }}
+      onDrop={(event) => {
+        const files = imageFiles(event.dataTransfer.files)
+        if (files.length > 0) {
+          event.preventDefault()
+          onImageFiles?.(files)
+        }
+      }}
       style={
         {
           "--canvas-bg": document.theme.canvasColor,
@@ -101,6 +173,9 @@ export function MindCanvas({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        onInit={(instance) => {
+          flowInstance.current = instance
+        }}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStart={(_, node) => {
@@ -156,6 +231,46 @@ export function MindCanvas({
         panOnDrag={[1, 2]}
         proOptions={{ hideAttribution: true }}
       >
+        <ViewportPortal>
+          {associationLabels.map((association) => (
+            <span
+              className="association-label"
+              key={association.id}
+              style={{
+                left: association.position.x,
+                top: association.position.y,
+              }}
+            >
+              {association.label}
+            </span>
+          ))}
+          {summaryOverlays.map((summary) => (
+            <svg
+              aria-label={`总结关系：${summary.label}`}
+              className="summary-overlay"
+              key={summary.id}
+              role="img"
+            >
+              <path
+                d={summary.geometry.bracketPath}
+                fill="none"
+                stroke={summary.color}
+                strokeDasharray={summary.dash.join(" ")}
+                strokeWidth={summary.width}
+              />
+              <path
+                d={[
+                  `M ${summary.geometry.connector.from.x} ${summary.geometry.connector.from.y}`,
+                  `L ${summary.geometry.connector.to.x} ${summary.geometry.connector.to.y}`,
+                ].join(" ")}
+                fill="none"
+                stroke={summary.color}
+                strokeDasharray={summary.dash.join(" ")}
+                strokeWidth={summary.width}
+              />
+            </svg>
+          ))}
+        </ViewportPortal>
         <Background
           variant={BackgroundVariant.Dots}
           gap={22}
@@ -173,6 +288,7 @@ function toFlowElements(
   layout: LayoutResult,
   selectedNodeIds: Set<string>,
   onNodeTextEdit?: (nodeId: string, value: string) => void,
+  assetUrls: Record<string, string> = {},
 ): { nodes: MindFlowNode[]; edges: Edge[] } {
   const rootIds = new Set(document.roots.map((root) => root.nodeId))
   const childCounts = new Map<string, number>()
@@ -185,10 +301,11 @@ function toFlowElements(
   const nodes = Object.values(layout.nodes).map<MindFlowNode>((layoutNode) => {
     const node = document.nodes[layoutNode.id]
     const isRootNode = rootIds.has(node.id)
-    const themeStyle = isRootNode
-      ? document.theme.rootStyle
-      : document.theme.nodeStyle
-    const resolvedStyle = { ...themeStyle, ...node.style }
+    const resolvedStyle = resolveNodeStyle(document, node.id)
+    const imageAsset = node.image
+      ? document.assets[node.image.assetId]
+      : undefined
+    const imageUrl = node.image ? assetUrls[node.image.assetId] : undefined
     return {
       id: node.id,
       type: "mindNode",
@@ -201,6 +318,15 @@ function toFlowElements(
         folded: node.folded,
         childCount: childCounts.get(node.id) ?? 0,
         shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "underline"),
+        image:
+          node.image && imageAsset && imageUrl
+            ? {
+                src: imageUrl,
+                alt: imageAsset.fileName,
+                position: node.image.position,
+                width: node.image.width,
+              }
+            : undefined,
         onTextEdit: onNodeTextEdit,
       },
       style: {
@@ -219,23 +345,113 @@ function toFlowElements(
     }
   })
 
-  const edges = layout.edges.map<Edge>((edge) => {
+  const treeEdges = layout.edges.map<Edge>((edge) => {
     const target = document.nodes[edge.target]
-    const branchColor =
-      target.style.branchColor ??
-      document.theme.nodeStyle.branchColor ??
-      "#55b5dc"
+    const resolvedStyle = resolveNodeStyle(document, target.id)
     return {
       ...edge,
-      type: target.style.branchStyle === "straight" ? "straight" : "smoothstep",
+      type: resolveBranchEdgeType(
+        resolvedStyle.branchStyle ?? "curve",
+      ),
       style: {
-        stroke: branchColor,
-        strokeWidth: target.style.branchWidth ?? 2,
+        stroke: resolvedStyle.branchColor,
+        strokeWidth: resolvedStyle.branchWidth,
+        strokeDasharray: resolvedStyle.branchDash?.join(" "),
       },
     }
   })
+  const associationEdges = document.associations.flatMap<Edge>((association) => {
+    if (
+      !layout.nodes[association.sourceNodeId] ||
+      !layout.nodes[association.targetNodeId]
+    ) {
+      return []
+    }
+    const color = association.style.color ?? "#7b70b8"
+    return [
+      {
+        id: `association-${association.id}`,
+        source: association.sourceNodeId,
+        target: association.targetNodeId,
+        type: "smoothstep",
+        className: "association-edge",
+        markerStart:
+          association.style.startArrow === "arrow"
+            ? { type: MarkerType.ArrowClosed, color }
+            : undefined,
+        markerEnd:
+          association.style.endArrow === "arrow"
+            ? { type: MarkerType.ArrowClosed, color }
+            : undefined,
+        style: {
+          stroke: color,
+          strokeWidth: association.style.width ?? 1.75,
+          strokeDasharray: association.style.dash?.join(" "),
+        },
+      },
+    ]
+  })
 
-  return { nodes, edges }
+  return { nodes, edges: [...treeEdges, ...associationEdges] }
+}
+
+function createAssociationLabels(
+  document: MindDocument,
+  layout: LayoutResult,
+): AssociationLabelOverlay[] {
+  return document.associations.flatMap((association) => {
+    if (!association.label) {
+      return []
+    }
+    const source = layout.nodes[association.sourceNodeId]
+    const target = layout.nodes[association.targetNodeId]
+    if (!source || !target) {
+      return []
+    }
+    return [
+      {
+        id: association.id,
+        label: association.label,
+        position: {
+          x:
+            (source.position.x +
+              source.width / 2 +
+              target.position.x +
+              target.width / 2) /
+            2,
+          y:
+            (source.position.y +
+              source.height / 2 +
+              target.position.y +
+              target.height / 2) /
+            2,
+        },
+      },
+    ]
+  })
+}
+
+function createSummaryOverlays(
+  document: MindDocument,
+  layout: LayoutResult,
+): SummaryOverlay[] {
+  return document.summaries.flatMap((summary) => {
+    const geometry = calculateSummaryGeometry(summary, layout)
+    const summaryNode = document.nodes[summary.summaryNodeId]
+    if (!geometry || !summaryNode) {
+      return []
+    }
+    return [
+      {
+        id: summary.id,
+        label: summaryNode.text.plainText,
+        geometry,
+        color: summary.style.color ?? "#6f7782",
+        width: summary.style.width ?? 1.75,
+        dash: summary.style.dash ?? [],
+      },
+    ]
+  })
 }
 
 function dotColor(canvasColor: string): string {
@@ -270,4 +486,19 @@ function descendantIds(document: MindDocument, nodeId: string): Set<string> {
     }
   }
   return descendants
+}
+
+function imageFiles(files: FileList | File[]): File[] {
+  return Array.from(files).filter((file) => file.type.startsWith("image/"))
+}
+
+function hasImageFiles(files: FileList | File[]): boolean {
+  return imageFiles(files).length > 0
+}
+
+function layoutSizeSignature(layout: LayoutResult): string {
+  return Object.values(layout.nodes)
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((node) => `${node.id}:${node.width}x${node.height}`)
+    .join("|")
 }

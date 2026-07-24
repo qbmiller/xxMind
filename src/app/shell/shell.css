@@ -356,6 +356,24 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+.image-position-control {
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 9px;
+}
+
+.image-width-field {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--shell-muted);
+  font-size: 10px;
+}
+
+.image-width-field .number-field {
+  height: 30px;
+}
+
 .color-controls {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

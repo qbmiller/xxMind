@@ -15,6 +15,7 @@ describe("Inspector", () => {
         selectedNodeIds={[]}
         onThemeChange={() => undefined}
         onStyleChange={() => undefined}
+        onImageChange={() => undefined}
       />,
     )
 
@@ -34,6 +35,7 @@ describe("Inspector", () => {
         selectedNodeIds={[]}
         onThemeChange={() => undefined}
         onStyleChange={() => undefined}
+        onImageChange={() => undefined}
       />,
     )
 
@@ -54,11 +56,39 @@ describe("Inspector", () => {
         selectedNodeIds={["root-1"]}
         onThemeChange={() => undefined}
         onStyleChange={onStyleChange}
+        onImageChange={() => undefined}
       />,
     )
 
     await user.click(screen.getByRole("radio", { name: "椭圆" }))
 
     expect(onStyleChange).toHaveBeenCalledWith({ shape: "ellipse" })
+  })
+
+  it("changes the selected image position", async () => {
+    const user = userEvent.setup()
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes["root-1"].image = {
+      assetId: "asset-1",
+      position: "top",
+      width: 180,
+    }
+    const onImageChange = vi.fn()
+    render(
+      <Inspector
+        document={document}
+        selectedNodeIds={["root-1"]}
+        onThemeChange={() => undefined}
+        onStyleChange={() => undefined}
+        onImageChange={onImageChange}
+      />,
+    )
+
+    await user.click(screen.getByRole("radio", { name: "图片在右侧" }))
+
+    expect(onImageChange).toHaveBeenCalledWith({ position: "right" })
   })
 })

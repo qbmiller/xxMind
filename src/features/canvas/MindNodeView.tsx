@@ -1,5 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react"
 import { useState } from "react"
+import type { ImagePosition } from "../../domain/document/types"
+import { ImageNodeContent } from "../assets/ImageNodeContent"
 import { NodeTextEditor } from "../editor/NodeTextEditor"
 
 export interface MindNodeData extends Record<string, unknown> {
@@ -8,12 +10,31 @@ export interface MindNodeData extends Record<string, unknown> {
   folded: boolean
   childCount: number
   shape: "text" | "underline" | "rounded-rectangle" | "rectangle" | "ellipse"
+  image?: {
+    src: string
+    alt: string
+    position: ImagePosition
+    width: number
+  }
   onTextEdit?: (nodeId: string, value: string) => void
 }
 
 export function MindNodeView({ id, data, selected }: NodeProps) {
   const nodeData = data as MindNodeData
   const [editing, setEditing] = useState(false)
+  const textContent = editing ? (
+    <NodeTextEditor
+      value={nodeData.label}
+      onCommit={(value) => {
+        setEditing(false)
+        nodeData.onTextEdit?.(id, value)
+      }}
+      onCancel={() => setEditing(false)}
+    />
+  ) : (
+    <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+  )
+
   return (
     <div
       className={[
@@ -30,17 +51,10 @@ export function MindNodeView({ id, data, selected }: NodeProps) {
       }}
     >
       <Handle className="mind-node__handle" type="target" position={Position.Left} />
-      {editing ? (
-        <NodeTextEditor
-          value={nodeData.label}
-          onCommit={(value) => {
-            setEditing(false)
-            nodeData.onTextEdit?.(id, value)
-          }}
-          onCancel={() => setEditing(false)}
-        />
+      {nodeData.image ? (
+        <ImageNodeContent {...nodeData.image}>{textContent}</ImageNodeContent>
       ) : (
-        <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+        textContent
       )}
       {nodeData.childCount > 0 ? (
         <span className="mind-node__fold" aria-label={nodeData.folded ? "已折叠" : "已展开"}>

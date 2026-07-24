@@ -2,6 +2,7 @@ import { useState } from "react"
 import type {
   DocumentTheme,
   MindDocument,
+  NodeImage,
   NodeStyle,
 } from "../../domain/document/types"
 import { NotesPanel } from "../../features/inspector/NotesPanel"
@@ -23,6 +24,9 @@ interface InspectorProps {
   selectedNodeIds: string[]
   onThemeChange: (theme: DocumentTheme) => void
   onStyleChange: (patch: NodeStyle) => void
+  onImageChange: (
+    patch: Partial<Pick<NodeImage, "position" | "width">>,
+  ) => void
 }
 
 export function Inspector({
@@ -30,6 +34,7 @@ export function Inspector({
   selectedNodeIds,
   onThemeChange,
   onStyleChange,
+  onImageChange,
 }: InspectorProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("style")
 
@@ -68,6 +73,7 @@ export function Inspector({
             document={document}
             selectedNodeIds={selectedNodeIds}
             onChange={onStyleChange}
+            onImageChange={onImageChange}
           />
         ) : null}
         {activeTab === "notes" ? (

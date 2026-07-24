@@ -1,9 +1,11 @@
 import type {
   Association,
+  AssetRecord,
   DocumentTheme,
   MindDocument,
   MindNode,
   NodeStyle,
+  NodeImage,
   RootTopic,
   SummaryRelation,
 } from "../document/types"
@@ -60,11 +62,28 @@ export type DocumentCommand =
       summaries: SummaryRelation[]
     }
   | {
+      type: "asset/attach-image"
+      nodeId: string
+      asset: AssetRecord
+      image: NodeImage
+    }
+  | {
+      type: "asset/set-image-layout"
+      nodeIds: string[]
+      patch: Partial<Pick<NodeImage, "position" | "width">>
+    }
+  | {
       type: "relation/create-association"
       association: Association
     }
   | {
       type: "relation/create-summary"
+      summary: SummaryRelation
+    }
+  | {
+      type: "relation/create-summary-with-node"
+      node: MindNode
+      root: RootTopic
       summary: SummaryRelation
     }
 
@@ -123,6 +142,34 @@ export function applyDocumentCommand(
         command.summaries,
       )
       return document
+    case "asset/attach-image": {
+      const node = requireNode(document, command.nodeId)
+      if (command.image.assetId !== command.asset.id) {
+        throw new Error("Node image must reference the attached asset")
+      }
+      const existingAsset = document.assets[command.asset.id]
+      if (existingAsset && existingAsset.sha256 !== command.asset.sha256) {
+        throw new Error(`Asset ${command.asset.id} already exists with different bytes`)
+      }
+      document.assets[command.asset.id] = structuredClone(command.asset)
+      node.image = structuredClone(command.image)
+      return document
+    }
+    case "asset/set-image-layout":
+      if (
+        command.patch.width !== undefined &&
+        (!Number.isFinite(command.patch.width) || command.patch.width <= 0)
+      ) {
+        throw new Error("Image width must be a positive number")
+      }
+      for (const nodeId of command.nodeIds) {
+        const node = requireNode(document, nodeId)
+        if (!node.image) {
+          throw new Error(`Node ${nodeId} does not contain an image`)
+        }
+        node.image = { ...node.image, ...command.patch }
+      }
+      return document
     case "relation/create-association":
       requireNode(document, command.association.sourceNodeId)
       requireNode(document, command.association.targetNodeId)
@@ -136,6 +183,17 @@ export function applyDocumentCommand(
       }
       requireUnusedRelationId(document, command.summary.id)
       document.summaries.push(command.summary)
+      return document
+    case "relation/create-summary-with-node":
+      if (command.summary.summaryNodeId !== command.node.id) {
+        throw new Error("Summary relation must reference its new summary node")
+      }
+      for (const nodeId of command.summary.memberNodeIds) {
+        requireNode(document, nodeId)
+      }
+      requireUnusedRelationId(document, command.summary.id)
+      applyCreateNode(document, command.node, command.root)
+      document.summaries.push(structuredClone(command.summary))
       return document
   }
 }

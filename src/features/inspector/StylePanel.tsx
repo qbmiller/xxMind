@@ -1,11 +1,17 @@
 import type {
+  ImagePosition,
   MindDocument,
+  NodeImage,
   NodeStyle,
 } from "../../domain/document/types"
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   Circle,
   Minus,
   Square,
@@ -16,12 +22,16 @@ interface StylePanelProps {
   document: MindDocument
   selectedNodeIds: string[]
   onChange: (patch: NodeStyle) => void
+  onImageChange: (
+    patch: Partial<Pick<NodeImage, "position" | "width">>,
+  ) => void
 }
 
 export function StylePanel({
   document,
   selectedNodeIds,
   onChange,
+  onImageChange,
 }: StylePanelProps) {
   const selectedNode = document.nodes[selectedNodeIds[0]]
   if (!selectedNode) {
@@ -117,6 +127,60 @@ export function StylePanel({
         </div>
       </fieldset>
 
+      {selectedNode.image ? (
+        <fieldset className="control-group">
+          <legend>图片</legend>
+          <div
+            className="segmented-control image-position-control"
+            role="radiogroup"
+            aria-label="图片位置"
+          >
+            {imagePositionOptions.map((option) => {
+              const Icon = option.icon
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-label={option.label}
+                  aria-checked={
+                    selectedNode.image?.position === option.value
+                  }
+                  title={option.label}
+                  onClick={() =>
+                    onImageChange({ position: option.value })
+                  }
+                >
+                  <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+          <label className="image-width-field">
+            <span>宽度</span>
+            <span className="number-field">
+              <input
+                aria-label="图片宽度 px"
+                type="number"
+                min={48}
+                max={480}
+                step={10}
+                value={selectedNode.image.width}
+                onChange={(event) =>
+                  onImageChange({
+                    width: Math.max(
+                      48,
+                      Math.min(480, Number(event.currentTarget.value)),
+                    ),
+                  })
+                }
+              />
+              <span>px</span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
+
       <fieldset className="control-group">
         <legend>颜色</legend>
         <div className="color-controls">
@@ -185,3 +249,14 @@ const alignmentOptions = [
   { value: "center", label: "居中", icon: AlignCenter },
   { value: "right", label: "右对齐", icon: AlignRight },
 ] as const
+
+const imagePositionOptions: Array<{
+  value: ImagePosition
+  label: string
+  icon: typeof ArrowUp
+}> = [
+  { value: "top", label: "图片在上方", icon: ArrowUp },
+  { value: "bottom", label: "图片在下方", icon: ArrowDown },
+  { value: "left", label: "图片在左侧", icon: ArrowLeft },
+  { value: "right", label: "图片在右侧", icon: ArrowRight },
+]
