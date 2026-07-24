@@ -30,6 +30,16 @@ export type DocumentCommand =
       order: number
     }
   | {
+      type: "node/set-folded"
+      nodeId: string
+      folded: boolean
+    }
+  | {
+      type: "node/reorder"
+      nodeId: string
+      order: number
+    }
+  | {
       type: "node/set-style"
       nodeIds: string[]
       patch: NodeStyle
@@ -42,6 +52,12 @@ export type DocumentCommand =
   | {
       type: "document/set-theme"
       theme: DocumentTheme
+    }
+  | {
+      type: "clipboard/paste"
+      nodes: MindNode[]
+      associations: Association[]
+      summaries: SummaryRelation[]
     }
   | {
       type: "relation/create-association"
@@ -74,6 +90,12 @@ export function applyDocumentCommand(
     case "node/reparent":
       applyReparent(document, command.nodeId, command.parentId, command.order)
       return document
+    case "node/set-folded":
+      requireNode(document, command.nodeId).folded = command.folded
+      return document
+    case "node/reorder":
+      applyReorder(document, command.nodeId, command.order)
+      return document
     case "node/set-style":
       for (const nodeId of command.nodeIds) {
         const node = requireNode(document, nodeId)
@@ -92,6 +114,14 @@ export function applyDocumentCommand(
     }
     case "document/set-theme":
       document.theme = structuredClone(command.theme)
+      return document
+    case "clipboard/paste":
+      applyPaste(
+        document,
+        command.nodes,
+        command.associations,
+        command.summaries,
+      )
       return document
     case "relation/create-association":
       requireNode(document, command.association.sourceNodeId)
@@ -232,6 +262,42 @@ function applyReparent(
   })
 }
 
+function applyReorder(
+  document: MindDocument,
+  nodeId: string,
+  requestedOrder: number,
+): void {
+  const node = requireNode(document, nodeId)
+  if (!Number.isInteger(requestedOrder) || requestedOrder < 0) {
+    throw new Error(`Node order must be a non-negative integer: ${requestedOrder}`)
+  }
+
+  if (node.parentId === null) {
+    const roots = [...document.roots]
+    const currentIndex = roots.findIndex((root) => root.nodeId === nodeId)
+    if (currentIndex < 0) {
+      throw new Error(`Root ${nodeId} does not exist`)
+    }
+    const [root] = roots.splice(currentIndex, 1)
+    roots.splice(Math.min(requestedOrder, roots.length), 0, root)
+    document.roots = roots
+    roots.forEach((item, order) => {
+      document.nodes[item.nodeId].order = order
+    })
+    return
+  }
+
+  const siblings = childrenOf(document, node.parentId).sort(
+    (left, right) => left.order - right.order,
+  )
+  const currentIndex = siblings.findIndex((sibling) => sibling.id === nodeId)
+  siblings.splice(currentIndex, 1)
+  siblings.splice(Math.min(requestedOrder, siblings.length), 0, node)
+  siblings.forEach((sibling, order) => {
+    sibling.order = order
+  })
+}
+
 function requireNode(document: MindDocument, nodeId: string): MindNode {
   const node = document.nodes[nodeId]
   if (!node) {
@@ -270,5 +336,47 @@ function requireUnusedRelationId(
     document.summaries.some((relation) => relation.id === relationId)
   ) {
     throw new Error(`Relation ${relationId} already exists`)
+  }
+}
+
+function applyPaste(
+  document: MindDocument,
+  nodes: MindNode[],
+  associations: Association[],
+  summaries: SummaryRelation[],
+): void {
+  const pastedIds = new Set<string>()
+  for (const node of nodes) {
+    if (document.nodes[node.id] || pastedIds.has(node.id)) {
+      throw new Error(`Node ${node.id} already exists`)
+    }
+    pastedIds.add(node.id)
+  }
+
+  const pending = nodes.map((node) => structuredClone(node))
+  while (pending.length > 0) {
+    const readyIndex = pending.findIndex(
+      (node) => node.parentId !== null && document.nodes[node.parentId],
+    )
+    if (readyIndex < 0) {
+      throw new Error("Pasted hierarchy contains a missing or cyclic parent")
+    }
+    const [ready] = pending.splice(readyIndex, 1)
+    applyCreateNode(document, ready)
+  }
+
+  for (const association of associations) {
+    requireNode(document, association.sourceNodeId)
+    requireNode(document, association.targetNodeId)
+    requireUnusedRelationId(document, association.id)
+    document.associations.push(structuredClone(association))
+  }
+  for (const summary of summaries) {
+    requireNode(document, summary.summaryNodeId)
+    for (const nodeId of summary.memberNodeIds) {
+      requireNode(document, nodeId)
+    }
+    requireUnusedRelationId(document, summary.id)
+    document.summaries.push(structuredClone(summary))
   }
 }

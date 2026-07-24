@@ -14,6 +14,7 @@ import { setNodeStyle } from "../styleCommands"
 import { moveRootTopic } from "../rootCommands"
 import { createDocumentStore } from "../../../state/documentStore"
 import { setDocumentTheme } from "../themeCommands"
+import { pasteClipboardContent } from "../clipboardCommands"
 
 function createStore() {
   return createDocumentStore(
@@ -240,5 +241,31 @@ describe("document command history", () => {
       backgroundColor: "#ffdd73",
       fontWeight: 700,
     })
+  })
+
+  it("pastes a hierarchy as one undoable command", () => {
+    const store = createStore()
+
+    store.getState().execute(
+      pasteClipboardContent([
+        createMindNode({
+          id: "pasted-parent",
+          parentId: "root-1",
+          text: "粘贴父节点",
+        }),
+        createMindNode({
+          id: "pasted-child",
+          parentId: "pasted-parent",
+          text: "粘贴子节点",
+        }),
+      ]),
+    )
+
+    expect(store.getState().document.nodes["pasted-child"].parentId).toBe(
+      "pasted-parent",
+    )
+    store.getState().undo()
+    expect(store.getState().document.nodes["pasted-parent"]).toBeUndefined()
+    expect(store.getState().document.nodes["pasted-child"]).toBeUndefined()
   })
 })

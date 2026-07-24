@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 import { createMindDocument, createMindNode } from "../../../domain/document/factory"
@@ -93,5 +94,40 @@ describe("MindCanvas", () => {
       ),
     ).toBe(false)
     consoleError.mockRestore()
+  })
+
+  it("edits a node title inline on double click", async () => {
+    const user = userEvent.setup()
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    const onNodeTextEdit = vi.fn()
+    const layout: LayoutResult = {
+      nodes: {
+        "root-1": {
+          id: "root-1",
+          position: { x: 100, y: 100 },
+          width: 112,
+          height: 38,
+        },
+      },
+      edges: [],
+    }
+    render(
+      <MindCanvas
+        document={document}
+        layoutDocument={async () => layout}
+        onNodeTextEdit={onNodeTextEdit}
+      />,
+    )
+
+    fireEvent.doubleClick(await screen.findByText("中心主题"))
+    const editor = screen.getByLabelText("节点标题")
+    await user.clear(editor)
+    await user.type(editor, "产品{Enter}路线")
+    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true })
+
+    expect(onNodeTextEdit).toHaveBeenCalledWith("root-1", "产品\n路线")
   })
 })

@@ -27,12 +27,15 @@ import "./canvas.css"
 const nodeTypes: NodeTypes = {
   mindNode: MindNodeView,
 }
+const emptySelectedNodeIds: string[] = []
 
 interface MindCanvasProps {
   document: MindDocument
   layoutDocument?: LayoutDocument
   onRootMove?: (rootId: string, position: { x: number; y: number }) => void
   onSelectionChange?: (nodeIds: string[]) => void
+  selectedNodeIds?: string[]
+  onNodeTextEdit?: (nodeId: string, value: string) => void
 }
 
 type MindFlowNode = Node<MindNodeData, "mindNode">
@@ -42,6 +45,8 @@ export function MindCanvas({
   layoutDocument = requestDocumentLayout,
   onRootMove,
   onSelectionChange,
+  selectedNodeIds = emptySelectedNodeIds,
+  onNodeTextEdit,
 }: MindCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<MindFlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -59,14 +64,26 @@ export function MindCanvas({
       if (!active) {
         return
       }
-      const flow = toFlowElements(document, layout)
+      const flow = toFlowElements(
+        document,
+        layout,
+        new Set(selectedNodeIds),
+        onNodeTextEdit,
+      )
       setNodes(flow.nodes)
       setEdges(flow.edges)
     })
     return () => {
       active = false
     }
-  }, [document, layoutDocument, setEdges, setNodes])
+  }, [
+    document,
+    layoutDocument,
+    onNodeTextEdit,
+    selectedNodeIds,
+    setEdges,
+    setNodes,
+  ])
 
   return (
     <div
@@ -154,6 +171,8 @@ export function MindCanvas({
 function toFlowElements(
   document: MindDocument,
   layout: LayoutResult,
+  selectedNodeIds: Set<string>,
+  onNodeTextEdit?: (nodeId: string, value: string) => void,
 ): { nodes: MindFlowNode[]; edges: Edge[] } {
   const rootIds = new Set(document.roots.map((root) => root.nodeId))
   const childCounts = new Map<string, number>()
@@ -175,13 +194,14 @@ function toFlowElements(
       type: "mindNode",
       position: layoutNode.position,
       draggable: rootIds.has(node.id),
-      selected: false,
+      selected: selectedNodeIds.has(node.id),
       data: {
         label: node.text.plainText,
         isRoot: isRootNode,
         folded: node.folded,
         childCount: childCounts.get(node.id) ?? 0,
         shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "underline"),
+        onTextEdit: onNodeTextEdit,
       },
       style: {
         width: layoutNode.width,

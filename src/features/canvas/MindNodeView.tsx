@@ -1,4 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react"
+import { useState } from "react"
+import { NodeTextEditor } from "../editor/NodeTextEditor"
 
 export interface MindNodeData extends Record<string, unknown> {
   label: string
@@ -6,10 +8,12 @@ export interface MindNodeData extends Record<string, unknown> {
   folded: boolean
   childCount: number
   shape: "text" | "underline" | "rounded-rectangle" | "rectangle" | "ellipse"
+  onTextEdit?: (nodeId: string, value: string) => void
 }
 
-export function MindNodeView({ data, selected }: NodeProps) {
+export function MindNodeView({ id, data, selected }: NodeProps) {
   const nodeData = data as MindNodeData
+  const [editing, setEditing] = useState(false)
   return (
     <div
       className={[
@@ -20,9 +24,24 @@ export function MindNodeView({ data, selected }: NodeProps) {
       ]
         .filter(Boolean)
         .join(" ")}
+      onDoubleClick={(event) => {
+        event.stopPropagation()
+        setEditing(true)
+      }}
     >
       <Handle className="mind-node__handle" type="target" position={Position.Left} />
-      <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+      {editing ? (
+        <NodeTextEditor
+          value={nodeData.label}
+          onCommit={(value) => {
+            setEditing(false)
+            nodeData.onTextEdit?.(id, value)
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+      )}
       {nodeData.childCount > 0 ? (
         <span className="mind-node__fold" aria-label={nodeData.folded ? "已折叠" : "已展开"}>
           {nodeData.folded ? nodeData.childCount : "−"}

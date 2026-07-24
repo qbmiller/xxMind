@@ -42,3 +42,25 @@ export function reparentNode(
     order,
   }
 }
+
+export function setNodeFolded(
+  nodeId: string,
+  folded: boolean,
+): DocumentCommand {
+  return {
+    type: "node/set-folded",
+    nodeId,
+    folded,
+  }
+}
+
+export function reorderNode(
+  nodeId: string,
+  order: number,
+): DocumentCommand {
+  return {
+    type: "node/reorder",
+    nodeId,
+    order,
+  }
+}

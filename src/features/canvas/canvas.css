@@ -67,6 +67,14 @@
   white-space: pre-wrap;
 }
 
+.mind-node .node-text-editor {
+  min-width: 88px;
+  padding: 2px 4px;
+  color: inherit;
+  text-align: inherit;
+  background: rgba(255, 255, 255, 0.74);
+}
+
 .mind-node__fold {
   position: absolute;
   right: -9px;
