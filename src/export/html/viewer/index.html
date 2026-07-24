@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' data: blob: file:; script-src 'self'; style-src 'self'; img-src 'self' data: blob: file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>xxMind 离线导图</title>
+    <link rel="stylesheet" href="./viewer.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <strong id="document-title">xxMind</strong>
+      <label class="search-field">
+        <span>搜索</span>
+        <input id="search" type="search" autocomplete="off" />
+      </label>
+      <button id="fit" type="button">适合窗口</button>
+    </header>
+    <main id="viewport" aria-label="离线思维导图">
+      <div id="stage">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="nodes"></div>
+      </div>
+    </main>
+    <aside id="details" aria-live="polite">
+      <h2 id="details-title">选择主题</h2>
+      <pre id="details-notes"></pre>
+      <p id="details-tags"></p>
+      <p id="details-task"></p>
+      <a id="details-link" target="_blank" rel="noopener noreferrer"></a>
+    </aside>
+    <script src="./data.js"></script>
+    <script src="./viewer.js"></script>
+  </body>
+</html>

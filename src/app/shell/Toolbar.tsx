@@ -34,6 +34,7 @@ interface ToolbarProps {
   onSearch?: () => void
   onFocus?: () => void
   onImport?: () => void
+  onExport?: () => void
 }
 
 export function Toolbar({
@@ -58,6 +59,7 @@ export function Toolbar({
   onSearch,
   onFocus,
   onImport,
+  onExport,
 }: ToolbarProps) {
   const inspectorLabel = inspectorOpen ? "隐藏检查器" : "显示检查器"
 
@@ -176,6 +178,7 @@ export function Toolbar({
           type="button"
           title="导出"
           aria-label="导出"
+          onClick={onExport}
         >
           <Share2 size={18} strokeWidth={1.65} aria-hidden="true" />
         </button>

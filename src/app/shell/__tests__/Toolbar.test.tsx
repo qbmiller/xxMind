@@ -73,4 +73,24 @@ describe("Toolbar", () => {
 
     expect(onImport).toHaveBeenCalledOnce()
   })
+
+  it("opens document export from the toolbar", async () => {
+    const user = userEvent.setup()
+    const onExport = vi.fn()
+    render(
+      <Toolbar
+        documentTitle="产品路线"
+        isDirty={false}
+        inspectorOpen
+        viewMenuOpen={false}
+        onExport={onExport}
+        onInspectorToggle={() => undefined}
+        onViewMenuToggle={() => undefined}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "导出" }))
+
+    expect(onExport).toHaveBeenCalledOnce()
+  })
 })

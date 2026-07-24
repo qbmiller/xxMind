@@ -40,6 +40,28 @@ import type {
   SummaryDirection,
 } from "../domain/document/types"
 import {
+  ExportDialog,
+  type ExportRequest,
+} from "../export/ExportDialog"
+import { freemindExporter } from "../export/freemindExporter"
+import {
+  createHtmlExport,
+  expandedDocumentForHtmlExport,
+} from "../export/html/model"
+import { markdownExporter } from "../export/markdownExporter"
+import {
+  exportFileName,
+  saveNativeExportFile,
+  saveNativeHtmlExport,
+} from "../export/nativeExport"
+import { opmlExporter } from "../export/opmlExporter"
+import type {
+  ExportWarning,
+  StructuredExporter,
+  VisualExportFormat,
+} from "../export/types"
+import { exportVisualDocument } from "../export/visualExporter"
+import {
   importImageFile,
   nativeAssetObjectUrl,
 } from "../features/assets/imageImport"
@@ -52,6 +74,7 @@ import {
 } from "../features/clipboard/clipboard"
 import { resolveKeyboardAction } from "../features/editor/keyboardCommands"
 import { FocusPanel } from "../features/focus/FocusPanel"
+import { layoutMindDocument } from "../features/layout/elkAdapter"
 import {
   createFocusState,
   createFocusedDocument,
@@ -91,6 +114,12 @@ import "./shell/shell.css"
 
 type ActiveRelationEditor = "association" | "summary" | null
 
+const structuredExporters: Record<string, StructuredExporter> = {
+  markdown: markdownExporter,
+  opml: opmlExporter,
+  freemind: freemindExporter,
+}
+
 export function App() {
   const store = useMemo(
     () =>
@@ -128,6 +157,7 @@ export function App() {
   const [importReport, setImportReport] = useState<ImportReport | null>(
     null,
   )
+  const [exportOpen, setExportOpen] = useState(false)
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({})
   const assetUrlsRef = useRef<Record<string, string>>({})
   const nativeAssetsRef = useRef<Record<string, NativeAsset>>({})
@@ -236,6 +266,79 @@ export function App() {
       }
     },
     [importRegistry, store],
+  )
+  const exportDocument = useCallback(
+    async (request: ExportRequest): Promise<ExportWarning[] | null> => {
+      const structuredExporter = structuredExporters[request.format]
+      if (structuredExporter) {
+        const result = await structuredExporter.export({
+          document,
+          assets: structuredAssetBytes(nativeAssetsRef.current),
+        })
+        const saved = await saveNativeExportFile({
+          title: `导出 ${structuredExporter.label}`,
+          defaultPath: exportFileName(
+            document.title,
+            result.fileExtension,
+          ),
+          extension: result.fileExtension,
+          mediaType: result.mediaType,
+          bytes: new TextEncoder().encode(result.content),
+          attachments: result.attachments,
+        })
+        return saved ? result.warnings : null
+      }
+      if (request.format === "html") {
+        const layout = await layoutMindDocument(
+          expandedDocumentForHtmlExport(document),
+        )
+        const result = createHtmlExport(
+          document,
+          layout,
+          nativeAssetsRef.current,
+        )
+        const saved = await saveNativeHtmlExport(
+          exportFileName(document.title, ""),
+          result.files,
+        )
+        return saved ? result.warnings : null
+      }
+      if (!isVisualExportFormat(request.format)) {
+        throw new Error("不支持的导出格式。")
+      }
+      const result = await exportVisualDocument(
+        document,
+        {
+          format: request.format,
+          scope: request.scope,
+          selectedNodeIds,
+          transparent: request.transparent,
+          pdfPageMode: request.pdfPageMode,
+        },
+        {
+          assetDataUrls: embeddedAssetDataUrls(
+            document,
+            nativeAssetsRef.current,
+          ),
+        },
+      )
+      const bytes =
+        typeof result.data === "string"
+          ? new TextEncoder().encode(result.data)
+          : result.data
+      const saved = await saveNativeExportFile({
+        title: `导出 ${request.format.toUpperCase()}`,
+        defaultPath: exportFileName(
+          document.title,
+          result.fileExtension,
+        ),
+        extension: result.fileExtension,
+        mediaType: result.mediaType,
+        bytes,
+      })
+      return saved ? result.warnings : null
+    },
+    [document, selectedNodeIds],
   )
   const attachImageFiles = useCallback(
     async (files: File[]) => {
@@ -428,6 +531,7 @@ export function App() {
         onSummary={() => setActiveRelationEditor("summary")}
         onImage={() => imageInputRef.current?.click()}
         onImport={() => importInputRef.current?.click()}
+        onExport={() => setExportOpen(true)}
         onSearch={() => {
           setSearchOpen((open) => !open)
           setFocusPanelOpen(false)
@@ -762,7 +866,53 @@ export function App() {
           onClose={() => setImportReport(null)}
         />
       ) : null}
+      {exportOpen ? (
+        <ExportDialog
+          selectedNodeCount={selectedNodeIds.length}
+          onClose={() => setExportOpen(false)}
+          onExport={exportDocument}
+        />
+      ) : null}
     </main>
+  )
+}
+
+function isVisualExportFormat(
+  format: ExportRequest["format"],
+): format is VisualExportFormat {
+  return format === "svg" || format === "png" || format === "pdf"
+}
+
+function embeddedAssetDataUrls(
+  document: MindDocument,
+  assets: Record<string, NativeAsset>,
+): Record<string, string> {
+  const urls: Record<string, string> = {}
+  for (const [assetId, asset] of Object.entries(document.assets)) {
+    const nativeAsset = assets[assetId]
+    if (!nativeAsset) {
+      continue
+    }
+    let binary = ""
+    const bytes = new Uint8Array(nativeAsset.bytes)
+    for (let offset = 0; offset < bytes.length; offset += 32_768) {
+      binary += String.fromCharCode(
+        ...bytes.subarray(offset, offset + 32_768),
+      )
+    }
+    urls[assetId] = `data:${asset.mediaType};base64,${btoa(binary)}`
+  }
+  return urls
+}
+
+function structuredAssetBytes(
+  assets: Record<string, NativeAsset>,
+): Record<string, Uint8Array> {
+  return Object.fromEntries(
+    Object.entries(assets).map(([assetId, asset]) => [
+      assetId,
+      new Uint8Array(asset.bytes),
+    ]),
   )
 }
 

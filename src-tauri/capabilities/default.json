@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capabilities for xxMind",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:allow-save"]
 }

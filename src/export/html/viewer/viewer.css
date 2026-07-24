@@ -1,0 +1,208 @@
+:root {
+  color: #202328;
+  background: #f4f5f7;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  grid-template:
+    "toolbar toolbar" 52px
+    "viewport details" minmax(0, 1fr) / minmax(0, 1fr) 280px;
+}
+
+.toolbar {
+  z-index: 3;
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #d9dce2;
+}
+
+.toolbar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: #646a73;
+  font-size: 12px;
+}
+
+input,
+button {
+  min-height: 30px;
+  color: inherit;
+  background: #ffffff;
+  border: 1px solid #c9cdd5;
+  border-radius: 5px;
+}
+
+input {
+  width: 190px;
+  padding: 4px 8px;
+}
+
+button {
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+#viewport {
+  position: relative;
+  grid-area: viewport;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+#viewport.is-panning {
+  cursor: grabbing;
+}
+
+#stage {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+#edges,
+#nodes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.edge {
+  fill: none;
+  stroke: #65a9c8;
+  stroke-width: 1.5;
+}
+
+.association,
+.summary-bracket,
+.summary-connector {
+  fill: none;
+}
+
+.mind-node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 8px 12px;
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #b8bec8;
+  border-radius: 6px;
+  box-shadow: 0 2px 7px rgba(32, 35, 40, 0.11);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mind-node img {
+  max-width: 72px;
+  max-height: 28px;
+  object-fit: contain;
+}
+
+.mind-node mark {
+  color: inherit;
+  background: #ffe48a;
+}
+
+.fold {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 12px;
+}
+
+#details {
+  grid-area: details;
+  padding: 16px;
+  overflow: auto;
+  background: #ffffff;
+  border-left: 1px solid #d9dce2;
+}
+
+#details h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+#details pre {
+  min-height: 80px;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 12px/1.55 inherit;
+}
+
+#details-link:empty {
+  display: none;
+}
+
+#details-tags:empty,
+#details-task:empty {
+  display: none;
+}
+
+#details-tags,
+#details-task {
+  margin: 0 0 10px;
+  color: #555c66;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  body {
+    grid-template:
+      "toolbar" auto
+      "viewport" minmax(0, 1fr)
+      "details" 150px / 1fr;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .search-field {
+    margin-left: 0;
+  }
+
+  #details {
+    border-top: 1px solid #d9dce2;
+    border-left: 0;
+  }
+}
