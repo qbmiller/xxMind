@@ -10,6 +10,7 @@ import {
   deleteSubtree,
   editNodeText,
   reparentNode,
+  setBranchDirection,
 } from "../nodeCommands"
 import { setNodeStyle } from "../styleCommands"
 import { moveRootTopic } from "../rootCommands"
@@ -282,6 +283,24 @@ describe("document command history", () => {
       x: 0,
       y: 0,
     })
+  })
+
+  it("sets a root branch direction through undoable history", () => {
+    const store = createStore()
+    store.getState().execute(
+      createNode(
+        createMindNode({
+          id: "child",
+          parentId: "root-1",
+        }),
+      ),
+    )
+
+    store.getState().execute(setBranchDirection("child", "right"))
+    expect(store.getState().document.nodes.child.branchDirection).toBe("right")
+
+    store.getState().undo()
+    expect(store.getState().document.nodes.child.branchDirection).toBeUndefined()
   })
 
   it("switches the document theme without replacing node overrides", () => {

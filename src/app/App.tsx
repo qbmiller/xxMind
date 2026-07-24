@@ -19,6 +19,7 @@ import {
 } from "../domain/commands/metadataCommands"
 import {
   editNodeText,
+  setBranchDirection,
   setNodeFolded,
   setNodesFolded,
 } from "../domain/commands/nodeCommands"
@@ -731,6 +732,9 @@ export function App() {
             }}
             onRootMove={(rootId, position) => {
               store.getState().execute(moveRootTopic(rootId, position))
+            }}
+            onBranchDirectionChange={(nodeId, direction) => {
+              store.getState().execute(setBranchDirection(nodeId, direction))
             }}
           />
         ) : (

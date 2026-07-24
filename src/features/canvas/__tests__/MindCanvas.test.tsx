@@ -3,10 +3,63 @@ import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 import { createMindDocument, createMindNode } from "../../../domain/document/factory"
-import { MindCanvas } from "../MindCanvas"
+import { branchDirectionForDrop, MindCanvas } from "../MindCanvas"
 import type { LayoutResult } from "../../layout/types"
 
 describe("MindCanvas", () => {
+  it("chooses the side of the root that a branch is dropped on", () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes.child = createMindNode({
+      id: "child",
+      parentId: "root-1",
+    })
+    document.nodes.grandchild = createMindNode({
+      id: "grandchild",
+      parentId: "child",
+    })
+    const layout: LayoutResult = {
+      nodes: {
+        "root-1": {
+          id: "root-1",
+          position: { x: 200, y: 100 },
+          width: 112,
+          height: 38,
+        },
+        child: {
+          id: "child",
+          position: { x: 30, y: 100 },
+          width: 112,
+          height: 38,
+        },
+        grandchild: {
+          id: "grandchild",
+          position: { x: -150, y: 100 },
+          width: 112,
+          height: 38,
+        },
+      },
+      edges: [],
+    }
+
+    expect(
+      branchDirectionForDrop(document, "child", { x: 420, y: 100 }, layout),
+    ).toEqual({ branchId: "child", direction: "right" })
+    expect(
+      branchDirectionForDrop(
+        document,
+        "grandchild",
+        { x: -110, y: 100 },
+        layout,
+      ),
+    ).toEqual({ branchId: "child", direction: "left" })
+    expect(
+      branchDirectionForDrop(document, "child", { x: 205, y: 100 }, layout),
+    ).toBeUndefined()
+  })
+
   it("renders visible document nodes in the canvas", async () => {
     const document = createMindDocument({
       documentId: "doc-1",
@@ -289,7 +342,7 @@ describe("MindCanvas", () => {
       "data-image-position",
       "left",
     )
-    expect(screen.getByText("中心主题").closest(".react-flow__node")).toHaveStyle({
+    expect(screen.getByText("中心主题").closest(".mind-node")).toHaveStyle({
       backgroundColor: "#ffdd73",
     })
   })

@@ -1,6 +1,7 @@
 import type {
   Association,
   AssetRecord,
+  BranchDirection,
   DocumentTheme,
   MindDocument,
   MindNode,
@@ -64,6 +65,11 @@ export type DocumentCommand =
       type: "node/reorder"
       nodeId: string
       order: number
+    }
+  | {
+      type: "node/set-branch-direction"
+      nodeId: string
+      direction: BranchDirection
     }
   | {
       type: "node/set-style"
@@ -175,6 +181,9 @@ export function applyDocumentCommand(
     case "node/reorder":
       applyReorder(document, command.nodeId, command.order)
       return document
+    case "node/set-branch-direction":
+      applySetBranchDirection(document, command.nodeId, command.direction)
+      return document
     case "node/set-style":
       for (const nodeId of command.nodeIds) {
         const node = requireNode(document, nodeId)
@@ -263,6 +272,27 @@ export function applyDocumentCommand(
       document.summaries.push(structuredClone(command.summary))
       return document
   }
+}
+
+function applySetBranchDirection(
+  document: MindDocument,
+  nodeId: string,
+  direction: BranchDirection,
+): void {
+  const node = requireNode(document, nodeId)
+  const root = document.roots.find((root) => root.nodeId === node.parentId)
+  if (!root) {
+    throw new Error("Only a direct child of a root can have a branch direction")
+  }
+  if (root.layout !== "balanced") {
+    for (const sibling of Object.values(document.nodes)) {
+      if (sibling.parentId === root.nodeId && !sibling.branchDirection) {
+        sibling.branchDirection = root.layout
+      }
+    }
+    root.layout = "balanced"
+  }
+  node.branchDirection = direction
 }
 
 function applyCreateNode(

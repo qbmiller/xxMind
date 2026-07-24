@@ -5,6 +5,7 @@ export type InvariantCode =
   | "missing-root"
   | "root-has-parent"
   | "missing-parent"
+  | "invalid-branch-direction"
   | "hierarchy-cycle"
   | "duplicate-sibling-order"
   | "missing-asset"
@@ -38,6 +39,17 @@ export function validateDocumentInvariants(
         code: "missing-parent",
         nodeId: node.id,
         message: `Node ${node.id} references missing parent ${node.parentId}`,
+      })
+    }
+
+    if (
+      node.branchDirection &&
+      (!node.parentId || !rootIds.has(node.parentId))
+    ) {
+      violations.push({
+        code: "invalid-branch-direction",
+        nodeId: node.id,
+        message: `Node ${node.id} has a branch direction but is not a direct child of a root`,
       })
     }
 

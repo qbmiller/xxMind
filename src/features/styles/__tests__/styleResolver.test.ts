@@ -31,7 +31,7 @@ describe("node style resolution", () => {
     })
 
     expect(resolved).toMatchObject({
-      shape: "underline",
+      shape: "text",
       fontFamily: "system-ui",
       color: "#c33b4a",
       backgroundColor: "#f7f1dd",

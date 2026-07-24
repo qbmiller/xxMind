@@ -25,6 +25,37 @@ function documentWithBranches(layout: "right" | "left" | "balanced") {
 }
 
 describe("ELK mind document layout", () => {
+  it("keeps an explicitly directed branch on its selected side", async () => {
+    const document = documentWithBranches("balanced")
+    document.nodes.a.branchDirection = "left"
+
+    const result = await layoutMindDocument(document)
+    const root = result.nodes["root-1"]
+    const child = result.nodes.a
+
+    expect(child.position.x + child.width / 2).toBeLessThan(
+      root.position.x + root.width / 2,
+    )
+  })
+
+  it("places a single explicitly directed branch on the left", async () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes.child = createMindNode({
+      id: "child",
+      parentId: "root-1",
+      branchDirection: "left",
+    })
+
+    const result = await layoutMindDocument(document)
+
+    expect(result.nodes.child.position.x).toBeLessThan(
+      result.nodes["root-1"].position.x,
+    )
+  })
+
   it("keeps independent root positions", async () => {
     const document = documentWithBranches("right")
     document.nodes["root-2"] = createMindNode({

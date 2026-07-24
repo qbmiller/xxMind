@@ -4,7 +4,7 @@ import type {
 } from "../../domain/document/types"
 
 export const builtInNodeDefaults: Readonly<NodeStyle> = {
-  shape: "underline",
+  shape: "text",
   color: "#4f555e",
   backgroundColor: "transparent",
   borderColor: "#d9dde4",

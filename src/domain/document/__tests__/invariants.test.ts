@@ -85,4 +85,27 @@ describe("document invariants", () => {
       ]),
     )
   })
+
+  it("rejects a branch direction on a nested node", () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes.child = createMindNode({
+      id: "child",
+      parentId: "root-1",
+    })
+    document.nodes.grandchild = createMindNode({
+      id: "grandchild",
+      parentId: "child",
+      branchDirection: "right",
+    })
+
+    expect(validateDocumentInvariants(document)).toContainEqual(
+      expect.objectContaining({
+        code: "invalid-branch-direction",
+        nodeId: "grandchild",
+      }),
+    )
+  })
 })

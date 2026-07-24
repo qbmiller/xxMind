@@ -23,6 +23,7 @@ describe("mind document schema", () => {
       ],
     })
     expect(document.nodes["root-1"]?.text.plainText).toBe("中心主题")
+    expect(document.theme.nodeStyle.shape).toBe("text")
   })
 
   it("accepts multiple roots with independent positions and layouts", () => {
@@ -54,6 +55,20 @@ describe("mind document schema", () => {
         layout: "right",
       },
     ])
+  })
+
+  it("preserves an explicit direction on a root branch", () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes.child = createMindNode({
+      id: "child",
+      parentId: "root-1",
+      branchDirection: "left",
+    })
+
+    expect(parseMindDocument(document).nodes.child.branchDirection).toBe("left")
   })
 
   it("accepts summaries that reference arbitrary nodes", () => {

@@ -56,8 +56,8 @@
   font-size: 13px;
   line-height: 1.35;
   text-align: center;
-  background: transparent;
-  border: 0;
+  background-color: var(--mind-node-background, transparent);
+  border: 0 solid var(--mind-node-border-color, currentColor);
 }
 
 .mind-node--root {
@@ -70,12 +70,12 @@
 }
 
 .mind-node--rounded-rectangle {
-  border: 1px solid;
+  border-width: 1px;
   border-radius: 6px;
 }
 
 .mind-node--rectangle {
-  border: 1px solid;
+  border-width: 1px;
 }
 
 .mind-node--ellipse {

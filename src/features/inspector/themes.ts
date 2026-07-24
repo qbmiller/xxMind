@@ -13,7 +13,7 @@ export const builtInThemes: readonly DocumentTheme[] = [
       fontWeight: 650,
     },
     nodeStyle: {
-      shape: "underline",
+      shape: "text",
       color: "#555a63",
       branchColor: "#4da9cf",
       branchStyle: "curve",

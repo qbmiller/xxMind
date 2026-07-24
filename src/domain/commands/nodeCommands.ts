@@ -1,4 +1,8 @@
-import type { MindNode, RootTopic } from "../document/types"
+import type {
+  BranchDirection,
+  MindNode,
+  RootTopic,
+} from "../document/types"
 import type { DocumentCommand } from "./command"
 
 export function createNode(
@@ -71,5 +75,16 @@ export function reorderNode(
     type: "node/reorder",
     nodeId,
     order,
+  }
+}
+
+export function setBranchDirection(
+  nodeId: string,
+  direction: BranchDirection,
+): DocumentCommand {
+  return {
+    type: "node/set-branch-direction",
+    nodeId,
+    direction,
   }
 }

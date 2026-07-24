@@ -42,6 +42,7 @@ const nodeSchema = z.object({
   id: z.string().min(1),
   parentId: z.string().min(1).nullable(),
   order: z.number().int().nonnegative(),
+  branchDirection: z.enum(["left", "right"]).optional(),
   text: z.object({
     plainText: z.string(),
     marks: z.array(textMarkSchema),

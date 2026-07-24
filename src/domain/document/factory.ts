@@ -1,9 +1,14 @@
-import type { MindDocument, MindNode } from "./types"
+import type {
+  BranchDirection,
+  MindDocument,
+  MindNode,
+} from "./types"
 
 interface CreateMindNodeOptions {
   id: string
   parentId?: string | null
   order?: number
+  branchDirection?: BranchDirection
   text?: string
 }
 
@@ -11,12 +16,14 @@ export function createMindNode({
   id,
   parentId = null,
   order = 0,
+  branchDirection,
   text = "中心主题",
 }: CreateMindNodeOptions): MindNode {
   return {
     id,
     parentId,
     order,
+    branchDirection,
     text: {
       plainText: text,
       marks: [],
@@ -68,7 +75,7 @@ export function createMindDocument({
         color: "#40434a",
       },
       nodeStyle: {
-        shape: "underline",
+        shape: "text",
         color: "#555960",
         branchStyle: "curve",
       },

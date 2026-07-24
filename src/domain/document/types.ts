@@ -1,4 +1,5 @@
 export type LayoutDirection = "right" | "left" | "balanced"
+export type BranchDirection = Exclude<LayoutDirection, "balanced">
 export type SummaryDirection = "left" | "right" | "top" | "bottom"
 export type ImagePosition = "top" | "bottom" | "left" | "right"
 
@@ -42,6 +43,7 @@ export interface MindNode {
   id: string
   parentId: string | null
   order: number
+  branchDirection?: BranchDirection
   text: NodeText
   folded: boolean
   style: NodeStyle

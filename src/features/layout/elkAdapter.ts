@@ -44,17 +44,29 @@ async function layoutBalancedRoot(
 ): Promise<LayoutResult> {
   const directChildren = childrenOf(document, root.nodeId)
   if (directChildren.length < 2) {
-    return layoutDirectionalRoot(document, root, "right")
+    return layoutDirectionalRoot(
+      document,
+      root,
+      directChildren[0]?.branchDirection ?? "right",
+    )
   }
 
   const rightRoots = new Set(
     directChildren
-      .filter((_, index) => index % 2 === 0)
+      .filter(
+        (node, index) =>
+          node.branchDirection === "right" ||
+          (!node.branchDirection && index % 2 === 0),
+      )
       .map((node) => node.id),
   )
   const leftRoots = new Set(
     directChildren
-      .filter((_, index) => index % 2 === 1)
+      .filter(
+        (node, index) =>
+          node.branchDirection === "left" ||
+          (!node.branchDirection && index % 2 === 1),
+      )
       .map((node) => node.id),
   )
   const [right, left] = await Promise.all([

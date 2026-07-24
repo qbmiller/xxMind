@@ -9,6 +9,7 @@ import {
   useNodesState,
   type Edge,
   type Node,
+  type NodeChange,
   type NodeTypes,
   type ReactFlowInstance,
 } from "@xyflow/react"
@@ -20,6 +21,7 @@ import {
   type CSSProperties,
 } from "react"
 import type { MindDocument } from "../../domain/document/types"
+import type { BranchDirection } from "../../domain/document/types"
 import { requestDocumentLayout } from "../layout/layoutClient"
 import type {
   LayoutDocument,
@@ -46,6 +48,10 @@ interface MindCanvasProps {
   document: MindDocument
   layoutDocument?: LayoutDocument
   onRootMove?: (rootId: string, position: { x: number; y: number }) => void
+  onBranchDirectionChange?: (
+    nodeId: string,
+    direction: BranchDirection,
+  ) => void
   onSelectionChange?: (nodeIds: string[]) => void
   selectedNodeIds?: string[]
   onNodeTextEdit?: (nodeId: string, value: string) => void
@@ -75,6 +81,7 @@ export function MindCanvas({
   document,
   layoutDocument = requestDocumentLayout,
   onRootMove,
+  onBranchDirectionChange,
   onSelectionChange,
   selectedNodeIds = emptySelectedNodeIds,
   onNodeTextEdit,
@@ -89,6 +96,7 @@ export function MindCanvas({
   >([])
   const [summaryOverlays, setSummaryOverlays] = useState<SummaryOverlay[]>([])
   const dragPosition = useRef<{ id: string; x: number; y: number } | null>(null)
+  const layoutRef = useRef<LayoutResult | null>(null)
   const flowInstance = useRef<ReactFlowInstance<MindFlowNode, Edge> | null>(
     null,
   )
@@ -99,6 +107,14 @@ export function MindCanvas({
     },
     [onSelectionChange],
   )
+  const handleNodesChange = useCallback(
+    (changes: NodeChange<MindFlowNode>[]) => {
+      // Drag positions are applied in onNodeDrag so a late React Flow change
+      // cannot restore a stale, temporary position after a layout refresh.
+      onNodesChange(changes.filter((change) => change.type !== "position"))
+    },
+    [onNodesChange],
+  )
 
   useEffect(() => {
     let active = true
@@ -107,6 +123,7 @@ export function MindCanvas({
       if (!active) {
         return
       }
+      layoutRef.current = layout
       const flow = toFlowElements(
         document,
         layout,
@@ -191,7 +208,7 @@ export function MindCanvas({
         onInit={(instance) => {
           flowInstance.current = instance
         }}
-        onNodesChange={onNodesChange}
+        onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStart={(_, node) => {
           if (isRoot(document, node.id)) {
@@ -204,34 +221,57 @@ export function MindCanvas({
         }}
         onNodeDrag={(_, node) => {
           const previous = dragPosition.current
-          if (!previous || previous.id !== node.id) {
-            return
-          }
-          const deltaX = node.position.x - previous.x
-          const deltaY = node.position.y - previous.y
-          const descendants = descendantIds(document, node.id)
+          const deltaX = previous?.id === node.id
+            ? node.position.x - previous.x
+            : 0
+          const deltaY = previous?.id === node.id
+            ? node.position.y - previous.y
+            : 0
+          const descendants = isRoot(document, node.id)
+            ? descendantIds(document, node.id)
+            : new Set<string>()
           setNodes((current) =>
             current.map((candidate) =>
-              candidate.id !== node.id && descendants.has(candidate.id)
-                ? {
-                    ...candidate,
-                    position: {
-                      x: candidate.position.x + deltaX,
-                      y: candidate.position.y + deltaY,
-                    },
-                  }
-                : candidate,
+              candidate.id === node.id
+                ? { ...candidate, position: { ...node.position } }
+                : descendants.has(candidate.id)
+                  ? {
+                      ...candidate,
+                      position: {
+                        x: candidate.position.x + deltaX,
+                        y: candidate.position.y + deltaY,
+                      },
+                    }
+                  : candidate,
             ),
           )
-          dragPosition.current = {
-            id: node.id,
-            x: node.position.x,
-            y: node.position.y,
+          if (isRoot(document, node.id)) {
+            dragPosition.current = {
+              id: node.id,
+              x: node.position.x,
+              y: node.position.y,
+            }
           }
         }}
         onNodeDragStop={(_, node) => {
           if (isRoot(document, node.id)) {
             onRootMove?.(node.id, node.position)
+          } else {
+            const branchDrop = branchDirectionForDrop(
+              document,
+              node.id,
+              node.position,
+              layoutRef.current,
+            )
+            if (branchDrop) {
+              restoreLayout(layoutRef.current, setNodes)
+              onBranchDirectionChange?.(
+                branchDrop.branchId,
+                branchDrop.direction,
+              )
+            } else {
+              restoreLayout(layoutRef.current, setNodes)
+            }
           }
           dragPosition.current = null
         }}
@@ -325,14 +365,14 @@ function toFlowElements(
       id: node.id,
       type: "mindNode",
       position: layoutNode.position,
-      draggable: rootIds.has(node.id),
+      draggable: true,
       selected: selectedNodeIds.has(node.id),
       data: {
         label: node.text.plainText,
         isRoot: isRootNode,
         folded: node.folded,
         childCount: childCounts.get(node.id) ?? 0,
-        shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "underline"),
+        shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "text"),
         image:
           node.image && imageAsset && imageUrl
             ? {
@@ -348,14 +388,16 @@ function toFlowElements(
         width: layoutNode.width,
         minHeight: layoutNode.height,
         color: resolvedStyle.color,
-        backgroundColor: resolvedStyle.backgroundColor,
-        borderColor: resolvedStyle.borderColor,
         fontFamily: resolvedStyle.fontFamily,
         fontSize: resolvedStyle.fontSize,
         fontWeight: resolvedStyle.fontWeight,
         textAlign: resolvedStyle.textAlign,
         ["--node-branch-color" as string]:
           resolvedStyle.branchColor ?? "#55b5dc",
+        ["--mind-node-background" as string]:
+          resolvedStyle.backgroundColor ?? "transparent",
+        ["--mind-node-border-color" as string]:
+          resolvedStyle.borderColor ?? "currentColor",
       },
     }
   })
@@ -501,6 +543,65 @@ function descendantIds(document: MindDocument, nodeId: string): Set<string> {
     }
   }
   return descendants
+}
+
+export function branchDirectionForDrop(
+  document: MindDocument,
+  nodeId: string,
+  position: { x: number; y: number },
+  layout: LayoutResult | null,
+): { branchId: string; direction: BranchDirection } | undefined {
+  const branch = findRootBranch(document, nodeId)
+  const rootLayout = branch ? layout?.nodes[branch.rootId] : undefined
+  const nodeLayout = layout?.nodes[nodeId]
+  if (!branch || !rootLayout || !nodeLayout) {
+    return undefined
+  }
+
+  const nodeCenter = position.x + nodeLayout.width / 2
+  const rootCenter = rootLayout.position.x + rootLayout.width / 2
+  const offset = nodeCenter - rootCenter
+  const threshold = 48
+  if (offset > threshold) {
+    return { branchId: branch.branchId, direction: "right" }
+  }
+  if (offset < -threshold) {
+    return { branchId: branch.branchId, direction: "left" }
+  }
+  return undefined
+}
+
+function findRootBranch(
+  document: MindDocument,
+  nodeId: string,
+): { rootId: string; branchId: string } | undefined {
+  const rootIds = new Set(document.roots.map((root) => root.nodeId))
+  const visited = new Set<string>()
+  let current = document.nodes[nodeId]
+  while (current?.parentId && !visited.has(current.id)) {
+    visited.add(current.id)
+    if (rootIds.has(current.parentId)) {
+      return { rootId: current.parentId, branchId: current.id }
+    }
+    current = document.nodes[current.parentId]
+  }
+  return undefined
+}
+
+function restoreLayout(
+  layout: LayoutResult | null,
+  setNodes: (updater: (nodes: MindFlowNode[]) => MindFlowNode[]) => void,
+): void {
+  if (!layout) {
+    return
+  }
+  setNodes((nodes) =>
+    nodes.map((node) =>
+      layout.nodes[node.id]
+        ? { ...node, position: { ...layout.nodes[node.id].position } }
+        : node,
+    ),
+  )
 }
 
 function imageFiles(files: FileList | File[]): File[] {
