@@ -146,7 +146,7 @@ pub fn list_recovery_records(directory: &Path) -> Result<Vec<RecoveryRecord>, Re
         records.push(record);
     }
 
-    records.sort_by(|left, right| right.written_at_unix_ms.cmp(&left.written_at_unix_ms));
+    records.sort_by_key(|record| std::cmp::Reverse(record.written_at_unix_ms));
     Ok(records)
 }
 
