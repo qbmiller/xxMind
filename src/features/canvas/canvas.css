@@ -52,21 +52,16 @@
   justify-content: center;
   min-height: 36px;
   padding: 7px 13px;
-  color: #565b63;
-  font-size: 13px;
+  color: inherit;
+  font-size: inherit;
   line-height: 1.35;
-  text-align: center;
-  background-color: var(--mind-node-background, transparent);
-  border: 0 solid var(--mind-node-border-color, currentColor);
+  text-align: inherit;
+  background-color: transparent;
+  border: 0 solid currentColor;
 }
 
 .mind-node--root {
-  font-weight: 560;
   box-shadow: 0 4px 14px rgba(40, 44, 54, 0.08);
-}
-
-.mind-node--underline {
-  border-bottom: 2px solid var(--node-branch-color, #61b9df);
 }
 
 .mind-node--rounded-rectangle {
@@ -95,6 +90,22 @@
   white-space: pre-wrap;
 }
 
+.mind-node--no-wrap .mind-node__label {
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.mind-node__resize-handle {
+  display: block;
+  width: 14px;
+  height: 14px;
+  cursor: ew-resize;
+  background: #5a5cd6;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgba(52, 55, 122, 0.3);
+}
+
 .mind-node .node-text-editor {
   min-width: 88px;
   padding: 2px 4px;
@@ -103,20 +114,51 @@
   background: rgba(255, 255, 255, 0.74);
 }
 
-.mind-node__fold {
+.mind-node__actions {
   position: absolute;
-  right: -9px;
-  bottom: -9px;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 6px;
+}
+
+.mind-node__actions--right {
+  left: 100%;
+  padding-left: 10px;
+}
+
+.mind-node__actions--left {
+  right: 100%;
+  flex-direction: row-reverse;
+}
+
+.mind-node__actions--down {
+  top: 100%;
+}
+
+.mind-node__actions--up {
+  bottom: 100%;
+}
+
+.mind-node__actions button {
   display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  color: #68717b;
-  font-size: 10px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 2px;
+  color: #346da3;
+  font: 600 11px system-ui;
   background: #fff;
-  border: 1px solid #d9dde3;
-  border-radius: 50%;
+  border: 1px solid #b4cfe5;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px #2946631a;
+  cursor: pointer;
+}
+
+.mind-node__actions button:is(:hover, :focus-visible) {
+  color: white;
+  background: #087ade;
+  border-color: #087ade;
 }
 
 .mind-node__handle {
@@ -142,7 +184,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .mind-node__fold,
+  .mind-node__actions button,
   .mind-canvas .react-flow__controls-button {
     color: #d4d6da;
     background: #393c43;

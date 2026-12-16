@@ -31,7 +31,7 @@ describe("node style resolution", () => {
     })
 
     expect(resolved).toMatchObject({
-      shape: "text",
+      shape: "rounded-rectangle",
       fontFamily: "system-ui",
       color: "#c33b4a",
       backgroundColor: "#f7f1dd",

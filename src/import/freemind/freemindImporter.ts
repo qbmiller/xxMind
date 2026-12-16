@@ -233,7 +233,7 @@ function readFreeMindStyle(
   if (sourceShape === "bubble") {
     style.shape = "rounded-rectangle"
   } else if (sourceShape === "fork") {
-    style.shape = "underline"
+    style.shape = "rounded-rectangle"
   } else if (sourceShape) {
     builder.warnings.push({
       code: "style-degraded",

@@ -18,4 +18,23 @@ describe("NodeTextEditor", () => {
 
     expect(onCommit).toHaveBeenCalledWith("第一行\n第二行")
   })
+
+  it("commits the current title and creates a child with Tab", () => {
+    const onCommit = vi.fn()
+    const onCreateChild = vi.fn()
+    render(
+      <NodeTextEditor
+        value="主题"
+        onCommit={onCommit}
+        onCreateChild={onCreateChild}
+      />,
+    )
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "节点标题" }), {
+      key: "Tab",
+    })
+
+    expect(onCommit).toHaveBeenCalledWith("主题")
+    expect(onCreateChild).toHaveBeenCalledOnce()
+  })
 })

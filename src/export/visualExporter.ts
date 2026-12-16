@@ -317,15 +317,7 @@ function renderNode(
   const border = style.borderColor ?? style.branchColor ?? "#aeb3bd"
   const color = style.color ?? "#40434a"
   const shape =
-    style.shape === "text"
-      ? ""
-      : style.shape === "underline"
-        ? `<line x1="${x}" y1="${y + layoutNode.height - 1}" x2="${
-            x + layoutNode.width
-          }" y2="${y + layoutNode.height - 1}" stroke="${xmlEscape(
-            style.branchColor ?? border,
-          )}" stroke-width="2" />`
-      : style.shape === "ellipse"
+    style.shape === "ellipse"
       ? `<ellipse cx="${x + layoutNode.width / 2}" cy="${
           y + layoutNode.height / 2
         }" rx="${layoutNode.width / 2}" ry="${
@@ -334,7 +326,7 @@ function renderNode(
       : `<rect x="${x}" y="${y}" width="${layoutNode.width}" height="${
           layoutNode.height
         }" rx="${
-          style.shape === "rounded-rectangle" ? 7 : 0
+        style.shape === "rounded-rectangle" ? 7 : 0
         }" fill="${xmlEscape(background)}" stroke="${xmlEscape(border)}" />`
   const imagePlacement = node.image
     ? calculateImagePlacement(node.image, layoutNode)

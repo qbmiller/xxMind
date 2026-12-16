@@ -1,5 +1,6 @@
 import type {
   ImagePosition,
+  LayoutDirection,
   MindDocument,
   NodeImage,
   NodeStyle,
@@ -12,10 +13,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Columns2,
   Circle,
-  Minus,
   Square,
-  Type,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  Rows2,
 } from "lucide-react"
 
 interface StylePanelProps {
@@ -25,6 +29,7 @@ interface StylePanelProps {
   onImageChange: (
     patch: Partial<Pick<NodeImage, "position" | "width">>,
   ) => void
+  onRootLayoutChange?: (layout: LayoutDirection) => void
 }
 
 export function StylePanel({
@@ -32,6 +37,7 @@ export function StylePanel({
   selectedNodeIds,
   onChange,
   onImageChange,
+  onRootLayoutChange,
 }: StylePanelProps) {
   const selectedNode = document.nodes[selectedNodeIds[0]]
   if (!selectedNode) {
@@ -43,7 +49,7 @@ export function StylePanel({
     )
   }
 
-  const root = document.roots.some((item) => item.nodeId === selectedNode.id)
+  const root = document.roots.find((item) => item.nodeId === selectedNode.id)
   const inherited = root ? document.theme.rootStyle : document.theme.nodeStyle
   const style = { ...inherited, ...selectedNode.style }
 
@@ -52,6 +58,34 @@ export function StylePanel({
       <p className="inspector-panel__eyebrow">
         节点样式 · {selectedNodeIds.length} 个
       </p>
+
+      {root ? (
+        <fieldset className="control-group">
+          <legend>布局</legend>
+          <div
+            className="segmented-control root-layout-control"
+            role="radiogroup"
+            aria-label="根主题布局"
+          >
+            {rootLayoutOptions.map((option) => {
+              const Icon = option.icon
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-label={option.label}
+                  aria-checked={root.layout === option.value}
+                  title={option.label}
+                  onClick={() => onRootLayoutChange?.(option.value)}
+                >
+                  <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+      ) : null}
 
       <fieldset className="control-group">
         <legend>形状</legend>
@@ -237,8 +271,6 @@ export function StylePanel({
 }
 
 const shapeOptions = [
-  { value: "text", label: "纯文字", icon: Type },
-  { value: "underline", label: "下划线", icon: Minus },
   { value: "rounded-rectangle", label: "圆角矩形", icon: Square },
   { value: "rectangle", label: "矩形", icon: Square },
   { value: "ellipse", label: "椭圆", icon: Circle },
@@ -249,6 +281,18 @@ const alignmentOptions = [
   { value: "center", label: "居中", icon: AlignCenter },
   { value: "right", label: "右对齐", icon: AlignRight },
 ] as const
+
+const rootLayoutOptions: Array<{
+  value: LayoutDirection
+  label: string
+  icon: typeof Columns2
+}> = [
+  { value: "balanced", label: "左右对称", icon: Columns2 },
+  { value: "left", label: "全左", icon: PanelLeft },
+  { value: "right", label: "全右", icon: PanelRight },
+  { value: "down", label: "全下", icon: PanelBottom },
+  { value: "vertical-balanced", label: "上下对称", icon: Rows2 },
+]
 
 const imagePositionOptions: Array<{
   value: ImagePosition

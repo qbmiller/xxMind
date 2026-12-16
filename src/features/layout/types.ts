@@ -1,4 +1,4 @@
-import type { MindDocument } from "../../domain/document/types"
+import type { BranchDirection, MindDocument } from "../../domain/document/types"
 
 export interface LayoutNode {
   id: string
@@ -11,6 +11,7 @@ export interface LayoutEdge {
   id: string
   source: string
   target: string
+  direction?: BranchDirection
 }
 
 export interface LayoutResult {

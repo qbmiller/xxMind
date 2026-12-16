@@ -5,6 +5,7 @@ import ELK, {
 } from "elkjs/lib/elk-api.js"
 import elkWorkerUrl from "elkjs/lib/elk-worker.min.js?url"
 import type {
+  BranchDirection,
   LayoutDirection,
   MindDocument,
   MindNode,
@@ -18,6 +19,30 @@ const MIN_NODE_WIDTH = 96
 const MAX_NODE_WIDTH = 280
 const MAX_IMAGE_WIDTH = 240
 
+export function calculateNodeAutoWidth(
+  node: MindNode,
+  isRoot: boolean,
+): number {
+  const horizontalPadding = isRoot ? 34 : 24
+  const textWidth = Math.max(
+    MIN_NODE_WIDTH,
+    Math.max(
+      ...node.text.plainText.split("\n").map(estimateTextWidth),
+      1,
+    ) + horizontalPadding,
+  )
+  if (!node.image) {
+    return textWidth
+  }
+  const imageWidth = Math.min(
+    MAX_IMAGE_WIDTH,
+    Math.max(48, node.image.width),
+  )
+  return node.image.position === "left" || node.image.position === "right"
+    ? textWidth + imageWidth + 14
+    : Math.max(textWidth, imageWidth + 20)
+}
+
 export async function layoutMindDocument(
   document: MindDocument,
 ): Promise<LayoutResult> {
@@ -28,8 +53,12 @@ export async function layoutMindDocument(
       continue
     }
     const rootResult =
-      root.layout === "balanced"
-        ? await layoutBalancedRoot(document, root)
+      root.layout === "balanced" || root.layout === "vertical-balanced"
+        ? await layoutBalancedRoot(
+            document,
+            root,
+            root.layout === "balanced" ? "horizontal" : "vertical",
+          )
         : await layoutDirectionalRoot(document, root, root.layout)
     Object.assign(result.nodes, rootResult.nodes)
     result.edges.push(...rootResult.edges)
@@ -41,53 +70,56 @@ export async function layoutMindDocument(
 async function layoutBalancedRoot(
   document: MindDocument,
   root: RootTopic,
+  axis: "horizontal" | "vertical",
 ): Promise<LayoutResult> {
   const directChildren = childrenOf(document, root.nodeId)
+  const positiveDirection = axis === "horizontal" ? "right" : "down"
+  const negativeDirection = axis === "horizontal" ? "left" : "up"
   if (directChildren.length < 2) {
     return layoutDirectionalRoot(
       document,
       root,
-      directChildren[0]?.branchDirection ?? "right",
+      directChildren[0]?.branchDirection ?? positiveDirection,
     )
   }
 
-  const rightRoots = new Set(
+  const positiveRoots = new Set(
     directChildren
       .filter(
         (node, index) =>
-          node.branchDirection === "right" ||
+          node.branchDirection === positiveDirection ||
           (!node.branchDirection && index % 2 === 0),
       )
       .map((node) => node.id),
   )
-  const leftRoots = new Set(
+  const negativeRoots = new Set(
     directChildren
       .filter(
         (node, index) =>
-          node.branchDirection === "left" ||
+          node.branchDirection === negativeDirection ||
           (!node.branchDirection && index % 2 === 1),
       )
       .map((node) => node.id),
   )
-  const [right, left] = await Promise.all([
-    layoutDirectionalRoot(document, root, "right", rightRoots),
-    layoutDirectionalRoot(document, root, "left", leftRoots),
+  const [positive, negative] = await Promise.all([
+    layoutDirectionalRoot(document, root, positiveDirection, positiveRoots),
+    layoutDirectionalRoot(document, root, negativeDirection, negativeRoots),
   ])
 
   return {
     nodes: {
-      ...left.nodes,
-      ...right.nodes,
-      [root.nodeId]: right.nodes[root.nodeId],
+      ...negative.nodes,
+      ...positive.nodes,
+      [root.nodeId]: positive.nodes[root.nodeId],
     },
-    edges: [...right.edges, ...left.edges],
+    edges: [...positive.edges, ...negative.edges],
   }
 }
 
 async function layoutDirectionalRoot(
   document: MindDocument,
   root: RootTopic,
-  direction: Exclude<LayoutDirection, "balanced">,
+  direction: BranchDirection,
   includedDirectBranches?: Set<string>,
 ): Promise<LayoutResult> {
   const elk = await getElk()
@@ -120,7 +152,7 @@ async function layoutDirectionalRoot(
     id: `root-layout-${root.nodeId}-${direction}`,
     layoutOptions: {
       "elk.algorithm": "layered",
-      "elk.direction": direction === "right" ? "RIGHT" : "LEFT",
+      "elk.direction": direction.toUpperCase(),
       "elk.spacing.nodeNode": "28",
       "elk.layered.spacing.nodeNodeBetweenLayers": "58",
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
@@ -156,6 +188,7 @@ async function layoutDirectionalRoot(
       id: edge.id,
       source: edge.sources[0],
       target: edge.targets[0],
+      direction,
     })),
   }
 }
@@ -183,6 +216,9 @@ function collectVisibleIds(
   includedDirectBranches?: Set<string>,
 ): Set<string> {
   const visible = new Set<string>([rootId])
+  if (document.nodes[rootId].folded) {
+    return visible
+  }
   const stack = childrenOf(document, rootId)
     .filter(
       (node) =>
@@ -215,11 +251,11 @@ function measureNode(
   isRoot: boolean,
 ): { width: number; height: number } {
   const lines = node.text.plainText.split("\n")
-  const longestLine = Math.max(...lines.map((line) => line.length), 1)
-  const horizontalPadding = isRoot ? 34 : 24
-  const width = Math.min(
-    MAX_NODE_WIDTH,
-    Math.max(MIN_NODE_WIDTH, longestLine * 7.2 + horizontalPadding),
+  const autoWidth = calculateNodeAutoWidth(node, isRoot)
+  const horizontalImage =
+    node.image?.position === "left" || node.image?.position === "right"
+  const width = node.style.width ?? (
+    horizontalImage ? autoWidth : Math.min(MAX_NODE_WIDTH, autoWidth)
   )
   const height = Math.max(DEFAULT_NODE_HEIGHT, lines.length * 20 + 16)
   if (!node.image) {
@@ -232,14 +268,27 @@ function measureNode(
   const imageHeight = imageWidth * 0.6
   if (node.image.position === "top" || node.image.position === "bottom") {
     return {
-      width: Math.max(width, imageWidth + 20),
+      width,
       height: height + imageHeight + 8,
     }
   }
   return {
-    width: width + imageWidth + 14,
+    width,
     height: Math.max(height, imageHeight + 14),
   }
+}
+
+function estimateTextWidth(text: string): number {
+  return [...text].reduce(
+    (width, character) => width + (isWideCharacter(character) ? 13 : 7.5),
+    0,
+  )
+}
+
+function isWideCharacter(character: string): boolean {
+  return /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff01-\uff60\uffe0-\uffe6]/u.test(
+    character,
+  )
 }
 
 function treeEdgeId(source: string, target: string): string {

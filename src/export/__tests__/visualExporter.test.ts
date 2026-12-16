@@ -131,7 +131,7 @@ describe("visual exports", () => {
   it("preserves branch routing, node shapes, images, and multiline labels in SVG", async () => {
     const { document, layout } = setup()
     document.nodes.root.text.plainText = "根\n主题"
-    document.nodes.root.style.shape = "underline"
+    document.nodes.root.style.shape = "rounded-rectangle"
     document.nodes.child.style.branchStyle = "elbow"
     document.nodes.child.image = {
       assetId: "image",
@@ -156,7 +156,7 @@ describe("visual exports", () => {
     )
 
     expect(result.data).toContain(" H ")
-    expect(result.data).toContain("<line")
+    expect(result.data).toContain('rx="7"')
     expect(result.data).toContain('width="72"')
     expect(result.data).toContain("<tspan")
   })

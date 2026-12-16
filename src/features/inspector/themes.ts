@@ -13,7 +13,7 @@ export const builtInThemes: readonly DocumentTheme[] = [
       fontWeight: 650,
     },
     nodeStyle: {
-      shape: "text",
+      shape: "rounded-rectangle",
       color: "#555a63",
       branchColor: "#4da9cf",
       branchStyle: "curve",
@@ -32,7 +32,7 @@ export const builtInThemes: readonly DocumentTheme[] = [
       fontWeight: 650,
     },
     nodeStyle: {
-      shape: "text",
+      shape: "rounded-rectangle",
       color: "#4d4942",
       branchColor: "#9a654d",
       branchStyle: "elbow",
@@ -72,7 +72,7 @@ export const builtInThemes: readonly DocumentTheme[] = [
       fontWeight: 700,
     },
     nodeStyle: {
-      shape: "underline",
+      shape: "rounded-rectangle",
       color: "#30343a",
       branchColor: "#d65f50",
       branchStyle: "straight",
@@ -91,7 +91,7 @@ export const builtInThemes: readonly DocumentTheme[] = [
       fontWeight: 680,
     },
     nodeStyle: {
-      shape: "underline",
+      shape: "rounded-rectangle",
       color: "#f0eee8",
       branchColor: "#e1745d",
       branchStyle: "curve",

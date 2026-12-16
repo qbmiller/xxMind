@@ -4,7 +4,7 @@ import type {
 } from "../../domain/document/types"
 
 export const builtInNodeDefaults: Readonly<NodeStyle> = {
-  shape: "text",
+  shape: "rounded-rectangle",
   color: "#4f555e",
   backgroundColor: "transparent",
   borderColor: "#d9dde4",
@@ -12,6 +12,7 @@ export const builtInNodeDefaults: Readonly<NodeStyle> = {
   fontSize: 13,
   fontWeight: 400,
   textAlign: "center",
+  wrapText: true,
   branchColor: "#55b5dc",
   branchWidth: 2,
   branchStyle: "curve",

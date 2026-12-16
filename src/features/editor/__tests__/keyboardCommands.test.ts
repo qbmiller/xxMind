@@ -40,6 +40,7 @@ describe("editor keyboard commands", () => {
     expect(action).toMatchObject({
       handled: true,
       selectNodeId: "new-sibling",
+      startEditing: true,
       command: {
         type: "node/create",
         node: {
@@ -67,6 +68,27 @@ describe("editor keyboard commands", () => {
         order: 0,
       },
     })
+    expect(action.startEditing).toBe(true)
+  })
+
+  it("deletes a selected subtree and selects its parent", () => {
+    const action = resolveKeyboardAction(createDocument(), "first", {
+      key: "Delete",
+    })
+
+    expect(action).toEqual({
+      handled: true,
+      command: { type: "node/delete-subtree", nodeId: "first" },
+      selectNodeId: "root-1",
+    })
+  })
+
+  it("keeps the final root node", () => {
+    const action = resolveKeyboardAction(createDocument(), "root-1", {
+      key: "Backspace",
+    })
+
+    expect(action).toEqual({ handled: false })
   })
 
   it("promotes a nested node with Shift+Tab", () => {

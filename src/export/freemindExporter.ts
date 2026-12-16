@@ -118,8 +118,6 @@ function renderNode(
   }
   if (node.style.shape === "rounded-rectangle") {
     attributes.push('STYLE="bubble"')
-  } else if (node.style.shape === "underline") {
-    attributes.push('STYLE="fork"')
   } else if (
     node.style.shape &&
     !warnings.some((warning) => warning.code === "shape-degraded")

@@ -11,9 +11,10 @@ import {
   editNodeText,
   reparentNode,
   setBranchDirection,
+  setNodeFolded,
 } from "../nodeCommands"
 import { setNodeStyle } from "../styleCommands"
-import { moveRootTopic } from "../rootCommands"
+import { moveRootTopic, setRootLayout } from "../rootCommands"
 import { createDocumentStore } from "../../../state/documentStore"
 import { setDocumentTheme } from "../themeCommands"
 import { pasteClipboardContent } from "../clipboardCommands"
@@ -36,6 +37,18 @@ function createStore() {
 }
 
 describe("document command history", () => {
+  it("expands a folded parent and adds its child in one undo step", () => {
+    const store = createStore()
+    store.getState().execute(setNodeFolded("root-1", true))
+    store.getState().execute(
+      createNode(createMindNode({ id: "child", parentId: "root-1" })),
+    )
+    expect(store.getState().document.nodes["root-1"].folded).toBe(false)
+    store.getState().undo()
+    expect(store.getState().document.nodes.child).toBeUndefined()
+    expect(store.getState().document.nodes["root-1"].folded).toBe(true)
+  })
+
   it("edits notes, tags, and task state through undoable commands", () => {
     const store = createStore()
 
@@ -301,6 +314,22 @@ describe("document command history", () => {
 
     store.getState().undo()
     expect(store.getState().document.nodes.child.branchDirection).toBeUndefined()
+  })
+
+  it("sets a root layout through undoable history", () => {
+    const store = createStore()
+    store.getState().execute(
+      createNode(createMindNode({ id: "child", parentId: "root-1" })),
+    )
+    store.getState().execute(setBranchDirection("child", "left"))
+
+    store.getState().execute(setRootLayout("root-1", "down"))
+    expect(store.getState().document.roots[0].layout).toBe("down")
+    expect(store.getState().document.nodes.child.branchDirection).toBeUndefined()
+
+    store.getState().undo()
+    expect(store.getState().document.roots[0].layout).toBe("balanced")
+    expect(store.getState().document.nodes.child.branchDirection).toBe("left")
   })
 
   it("switches the document theme without replacing node overrides", () => {

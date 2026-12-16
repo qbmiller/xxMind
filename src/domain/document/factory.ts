@@ -56,7 +56,7 @@ export function createMindDocument({
       {
         nodeId: rootId,
         position: { x: 0, y: 0 },
-        layout: "balanced",
+        layout: "right",
       },
     ],
     nodes: {
@@ -75,7 +75,7 @@ export function createMindDocument({
         color: "#40434a",
       },
       nodeStyle: {
-        shape: "text",
+        shape: "rounded-rectangle",
         color: "#555960",
         branchStyle: "curve",
       },

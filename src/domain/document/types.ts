@@ -1,5 +1,10 @@
-export type LayoutDirection = "right" | "left" | "balanced"
-export type BranchDirection = Exclude<LayoutDirection, "balanced">
+export type LayoutDirection =
+  | "right"
+  | "left"
+  | "balanced"
+  | "down"
+  | "vertical-balanced"
+export type BranchDirection = "right" | "left" | "down" | "up"
 export type SummaryDirection = "left" | "right" | "top" | "bottom"
 export type ImagePosition = "top" | "bottom" | "left" | "right"
 
@@ -19,7 +24,7 @@ export interface NodeText {
 }
 
 export interface NodeStyle {
-  shape?: "text" | "underline" | "rounded-rectangle" | "rectangle" | "ellipse"
+  shape?: "rounded-rectangle" | "rectangle" | "ellipse"
   color?: string
   backgroundColor?: string
   borderColor?: string
@@ -27,6 +32,8 @@ export interface NodeStyle {
   fontSize?: number
   fontWeight?: number
   textAlign?: "left" | "center" | "right"
+  width?: number
+  wrapText?: boolean
   branchColor?: string
   branchWidth?: number
   branchStyle?: "curve" | "elbow" | "straight"

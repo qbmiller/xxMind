@@ -15,7 +15,7 @@ const textMarkSchema = z.object({
 
 const nodeStyleSchema = z.object({
   shape: z
-    .enum(["text", "underline", "rounded-rectangle", "rectangle", "ellipse"])
+    .enum(["rounded-rectangle", "rectangle", "ellipse"])
     .optional(),
   color: z.string().optional(),
   backgroundColor: z.string().optional(),
@@ -24,6 +24,8 @@ const nodeStyleSchema = z.object({
   fontSize: finiteNumber.positive().optional(),
   fontWeight: finiteNumber.positive().optional(),
   textAlign: z.enum(["left", "center", "right"]).optional(),
+  width: finiteNumber.positive().optional(),
+  wrapText: z.boolean().optional(),
   branchColor: z.string().optional(),
   branchWidth: finiteNumber.positive().optional(),
   branchStyle: z.enum(["curve", "elbow", "straight"]).optional(),
@@ -42,7 +44,7 @@ const nodeSchema = z.object({
   id: z.string().min(1),
   parentId: z.string().min(1).nullable(),
   order: z.number().int().nonnegative(),
-  branchDirection: z.enum(["left", "right"]).optional(),
+  branchDirection: z.enum(["left", "right", "up", "down"]).optional(),
   text: z.object({
     plainText: z.string(),
     marks: z.array(textMarkSchema),
@@ -69,7 +71,13 @@ export const mindDocumentSchema = z.object({
     z.object({
       nodeId: z.string().min(1),
       position: z.object({ x: finiteNumber, y: finiteNumber }),
-      layout: z.enum(["right", "left", "balanced"]),
+      layout: z.enum([
+        "right",
+        "left",
+        "balanced",
+        "down",
+        "vertical-balanced",
+      ]),
     }),
   ),
   nodes: z.record(z.string(), nodeSchema),

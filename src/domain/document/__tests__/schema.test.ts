@@ -18,12 +18,12 @@ describe("mind document schema", () => {
         {
           nodeId: "root-1",
           position: { x: 0, y: 0 },
-          layout: "balanced",
+          layout: "right",
         },
       ],
     })
     expect(document.nodes["root-1"]?.text.plainText).toBe("中心主题")
-    expect(document.theme.nodeStyle.shape).toBe("text")
+    expect(document.theme.nodeStyle.shape).toBe("rounded-rectangle")
   })
 
   it("accepts multiple roots with independent positions and layouts", () => {
@@ -47,7 +47,7 @@ describe("mind document schema", () => {
       {
         nodeId: "root-1",
         position: { x: 0, y: 0 },
-        layout: "balanced",
+        layout: "right",
       },
       {
         nodeId: "root-2",

@@ -27,7 +27,10 @@ import {
   createAssociation,
   createSummaryWithNode,
 } from "../domain/commands/relationCommands"
-import { moveRootTopic } from "../domain/commands/rootCommands"
+import {
+  moveRootTopic,
+  setRootLayout,
+} from "../domain/commands/rootCommands"
 import { setNodeStyle } from "../domain/commands/styleCommands"
 import { setDocumentTheme } from "../domain/commands/themeCommands"
 import {
@@ -75,7 +78,10 @@ import {
 } from "../features/clipboard/clipboard"
 import { resolveKeyboardAction } from "../features/editor/keyboardCommands"
 import { FocusPanel } from "../features/focus/FocusPanel"
-import { layoutMindDocument } from "../features/layout/elkAdapter"
+import {
+  calculateNodeAutoWidth,
+  layoutMindDocument,
+} from "../features/layout/elkAdapter"
 import {
   createFocusState,
   createFocusedDocument,
@@ -149,6 +155,10 @@ export function App() {
     nodeId: string
     requestId: number
   }>()
+  const [editRequest, setEditRequest] = useState<{
+    nodeId: string
+    requestId: number
+  }>()
   const [viewMode, setViewMode] = useState<DocumentViewState["mode"]>(
     document.view.mode,
   )
@@ -166,6 +176,7 @@ export function App() {
   const importInputRef = useRef<HTMLInputElement>(null)
   const importRequestIdRef = useRef(0)
   const centerRequestId = useRef(0)
+  const editRequestId = useRef(0)
   const searchIndex = useMemo(
     () => new DocumentSearchIndex(document),
     [],
@@ -191,6 +202,43 @@ export function App() {
       equalNodeIds(current, nodeIds) ? current : nodeIds,
     )
   }, [])
+  const toggleBranch = useCallback((nodeId: string) => {
+    const folded = !displayDocument.nodes[nodeId]?.folded
+    setRevealedNodeId(null)
+    setEditRequest(undefined)
+    handleSelectionChange([nodeId])
+    if (focusState) {
+      setFocusState(setFocusNodeFolded(focusState, nodeId, folded))
+    } else {
+      store.getState().execute(setNodeFolded(nodeId, folded))
+    }
+  }, [displayDocument, focusState, handleSelectionChange, store])
+
+  const createChildFromEditor = useCallback(
+    (nodeId: string) => {
+      const action = resolveKeyboardAction(document, nodeId, { key: "Tab" })
+      if (!action.handled) {
+        return
+      }
+      if (focusState?.foldedByNodeId[nodeId]) {
+        setFocusState(setFocusNodeFolded(focusState, nodeId, false))
+      }
+      if (action.command) {
+        store.getState().execute(action.command)
+      }
+      if (action.selectNodeId) {
+        handleSelectionChange([action.selectNodeId])
+      }
+      if (action.startEditing && action.selectNodeId) {
+        editRequestId.current += 1
+        setEditRequest({
+          nodeId: action.selectNodeId,
+          requestId: editRequestId.current,
+        })
+      }
+    },
+    [document, focusState, handleSelectionChange, store],
+  )
   const importDocumentFile = useCallback(
     async (file: File) => {
       const stateAtStart = store.getState()
@@ -447,6 +495,16 @@ export function App() {
         return
       }
 
+      if (event.key === "Tab" && !event.shiftKey) {
+        event.preventDefault()
+        createChildFromEditor(selectedNodeIds[0])
+        return
+      }
+      if (event.key === " " || event.key === "Space") {
+        event.preventDefault()
+        toggleBranch(selectedNodeIds[0])
+        return
+      }
       const action = resolveKeyboardAction(
         document,
         selectedNodeIds[0],
@@ -459,8 +517,18 @@ export function App() {
       if (action.command) {
         store.getState().execute(action.command)
       }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        setEditRequest(undefined)
+      }
       if (action.selectNodeId) {
         handleSelectionChange([action.selectNodeId])
+      }
+      if (action.startEditing && action.selectNodeId) {
+        editRequestId.current += 1
+        setEditRequest({
+          nodeId: action.selectNodeId,
+          requestId: editRequestId.current,
+        })
       }
     }
     const handlePaste = (event: ClipboardEvent) => {
@@ -494,6 +562,8 @@ export function App() {
     }
   }, [
     attachImageFiles,
+    createChildFromEditor,
+    toggleBranch,
     document,
     handleSelectionChange,
     pasteContent,
@@ -630,24 +700,7 @@ export function App() {
               if (!focusControlNodeId || !focusControlNode) {
                 return
               }
-              const folded =
-                focusState?.foldedByNodeId[focusControlNodeId] ??
-                focusControlNode.folded
-              if (focusState) {
-                setFocusState(
-                  setFocusNodeFolded(
-                    focusState,
-                    focusControlNodeId,
-                    !folded,
-                  ),
-                )
-              } else {
-                store
-                  .getState()
-                  .execute(
-                    setNodeFolded(focusControlNodeId, !folded),
-                  )
-              }
+              toggleBranch(focusControlNodeId)
             }}
             onSetSubtree={(folded) => {
               if (!focusControlNodeId) {
@@ -722,6 +775,7 @@ export function App() {
             document={displayDocument}
             assetUrls={assetUrls}
             centerRequest={centerRequest}
+            editRequest={editRequest}
             selectedNodeIds={selectedNodeIds}
             onSelectionChange={handleSelectionChange}
             onImageFiles={(files) => {
@@ -729,6 +783,35 @@ export function App() {
             }}
             onNodeTextEdit={(nodeId, value) => {
               store.getState().execute(editNodeText(nodeId, value))
+            }}
+            onNodeEditStart={(nodeId) => {
+              editRequestId.current += 1
+              setEditRequest({
+                nodeId,
+                requestId: editRequestId.current,
+              })
+            }}
+            onNodeToggleFold={toggleBranch}
+            onNodeCreateChild={createChildFromEditor}
+            onNodeWidthChange={(nodeId, width) => {
+              store.getState().execute(
+                setNodeStyle([nodeId], { width, wrapText: true }),
+              )
+            }}
+            onNodeAutoWidth={(nodeId) => {
+              const node = document.nodes[nodeId]
+              if (!node) {
+                return
+              }
+              store.getState().execute(
+                setNodeStyle([nodeId], {
+                  width: calculateNodeAutoWidth(
+                    node,
+                    document.roots.some((root) => root.nodeId === nodeId),
+                  ),
+                  wrapText: false,
+                }),
+              )
             }}
             onRootMove={(rootId, position) => {
               store.getState().execute(moveRootTopic(rootId, position))
@@ -766,6 +849,9 @@ export function App() {
                   .execute(setNodeImageLayout(selectedNodeIds, patch))
               }
             }}
+            onRootLayoutChange={(rootId, layout) =>
+              store.getState().execute(setRootLayout(rootId, layout))
+            }
             onNotesChange={(nodeId, notesMarkdown) =>
               store
                 .getState()

@@ -74,7 +74,7 @@ export class ImportedDocumentBuilder {
           x: (this.value.roots.length % 3) * 420,
           y: Math.floor(this.value.roots.length / 3) * 280,
         },
-        layout: "balanced",
+        layout: "right",
       })
     }
     return node

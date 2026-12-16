@@ -1,3 +1,4 @@
+import type { LayoutDirection } from "../document/types"
 import type { DocumentCommand } from "./command"
 
 export function moveRootTopic(
@@ -11,5 +12,16 @@ export function moveRootTopic(
     type: "root/move",
     nodeId,
     position,
+  }
+}
+
+export function setRootLayout(
+  nodeId: string,
+  layout: LayoutDirection,
+): DocumentCommand {
+  return {
+    type: "root/set-layout",
+    nodeId,
+    layout,
   }
 }

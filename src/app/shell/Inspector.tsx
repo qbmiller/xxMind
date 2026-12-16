@@ -1,6 +1,7 @@
 import { useState } from "react"
 import type {
   DocumentTheme,
+  LayoutDirection,
   MindDocument,
   NodeImage,
   NodeStyle,
@@ -27,6 +28,7 @@ interface InspectorProps {
   onImageChange: (
     patch: Partial<Pick<NodeImage, "position" | "width">>,
   ) => void
+  onRootLayoutChange?: (nodeId: string, layout: LayoutDirection) => void
   onNotesChange?: (nodeId: string, notesMarkdown: string) => void
   onTagsChange?: (tagsByNodeId: Record<string, string[]>) => void
   onTaskChange?: (
@@ -41,6 +43,7 @@ export function Inspector({
   onThemeChange,
   onStyleChange,
   onImageChange,
+  onRootLayoutChange,
   onNotesChange = () => undefined,
   onTagsChange = () => undefined,
   onTaskChange = () => undefined,
@@ -83,6 +86,12 @@ export function Inspector({
             selectedNodeIds={selectedNodeIds}
             onChange={onStyleChange}
             onImageChange={onImageChange}
+            onRootLayoutChange={(layout) => {
+              const rootId = selectedNodeIds[0]
+              if (rootId) {
+                onRootLayoutChange?.(rootId, layout)
+              }
+            }}
           />
         ) : null}
         {activeTab === "notes" ? (

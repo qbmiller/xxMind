@@ -1,5 +1,6 @@
 import {
   createNode,
+  deleteSubtree,
   reparentNode,
   setNodeFolded,
 } from "../../domain/commands/nodeCommands"
@@ -16,6 +17,7 @@ export interface EditorKeyboardAction {
   handled: boolean
   command?: DocumentCommand
   selectNodeId?: string
+  startEditing?: boolean
 }
 
 export function resolveKeyboardAction(
@@ -31,6 +33,25 @@ export function resolveKeyboardAction(
 
   if (input.key === "Enter") {
     return createSiblingAction(document, selected, createId())
+  }
+  if (input.key === "Delete" || input.key === "Backspace") {
+    if (selected.parentId) {
+      return {
+        handled: true,
+        command: deleteSubtree(selected.id),
+        selectNodeId: selected.parentId,
+      }
+    }
+    const remainingRoot = document.roots.find(
+      (root) => root.nodeId !== selected.id,
+    )
+    return remainingRoot
+      ? {
+          handled: true,
+          command: deleteSubtree(selected.id),
+          selectNodeId: remainingRoot.nodeId,
+        }
+      : { handled: false }
   }
   if (input.key === "Tab" && input.shiftKey) {
     return promoteAction(document, selected)
@@ -48,6 +69,7 @@ export function resolveKeyboardAction(
         }),
       ),
       selectNodeId: nodeId,
+      startEditing: true,
     }
   }
   if (input.key === " " || input.key === "Space") {
@@ -96,6 +118,7 @@ function createSiblingAction(
         }),
       ),
       selectNodeId: nodeId,
+      startEditing: true,
     }
   }
 
@@ -123,6 +146,7 @@ function createSiblingAction(
       },
     ),
     selectNodeId: nodeId,
+    startEditing: true,
   }
 }
 

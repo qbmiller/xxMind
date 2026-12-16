@@ -3,6 +3,7 @@ import {
   BackgroundVariant,
   Controls,
   MarkerType,
+  PanOnScrollMode,
   ReactFlow,
   ViewportPortal,
   useEdgesState,
@@ -55,9 +56,15 @@ interface MindCanvasProps {
   onSelectionChange?: (nodeIds: string[]) => void
   selectedNodeIds?: string[]
   onNodeTextEdit?: (nodeId: string, value: string) => void
+  onNodeEditStart?: (nodeId: string) => void
+  onNodeToggleFold?: (nodeId: string) => void
+  onNodeCreateChild?: (nodeId: string) => void
+  onNodeWidthChange?: (nodeId: string, width: number) => void
+  onNodeAutoWidth?: (nodeId: string) => void
   assetUrls?: Record<string, string>
   onImageFiles?: (files: File[]) => void
   centerRequest?: { nodeId: string; requestId: number }
+  editRequest?: { nodeId: string; requestId: number }
 }
 
 type MindFlowNode = Node<MindNodeData, "mindNode">
@@ -85,10 +92,18 @@ export function MindCanvas({
   onSelectionChange,
   selectedNodeIds = emptySelectedNodeIds,
   onNodeTextEdit,
+  onNodeEditStart,
+  onNodeToggleFold,
+  onNodeCreateChild,
+  onNodeWidthChange,
+  onNodeAutoWidth,
   assetUrls = emptyAssetUrls,
   onImageFiles,
   centerRequest,
+  editRequest,
 }: MindCanvasProps) {
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const usesMacTrackpadGestures = isMacPlatform()
   const [nodes, setNodes, onNodesChange] = useNodesState<MindFlowNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [associationLabels, setAssociationLabels] = useState<
@@ -119,6 +134,7 @@ export function MindCanvas({
   useEffect(() => {
     let active = true
     let fitFrame: number | null = null
+    let editFocusFrame: number | null = null
     void layoutDocument(document).then((layout) => {
       if (!active) {
         return
@@ -129,12 +145,25 @@ export function MindCanvas({
         layout,
         new Set(selectedNodeIds),
         onNodeTextEdit,
+        onNodeEditStart,
+        onNodeToggleFold,
+        onNodeCreateChild,
+        onNodeWidthChange,
+        onNodeAutoWidth,
         assetUrls,
+        editRequest,
       )
       setNodes(flow.nodes)
       setEdges(flow.edges)
       setAssociationLabels(createAssociationLabels(document, layout))
       setSummaryOverlays(createSummaryOverlays(document, layout))
+      if (editRequest) {
+        editFocusFrame = focusRequestedNodeEditor(
+          canvasRef.current,
+          editRequest.nodeId,
+          () => active,
+        )
+      }
       const nextSignature = layoutSizeSignature(layout)
       const centerNode = centerRequest
         ? layout.nodes[centerRequest.nodeId]
@@ -164,20 +193,30 @@ export function MindCanvas({
       if (fitFrame !== null) {
         window.cancelAnimationFrame(fitFrame)
       }
+      if (editFocusFrame !== null) {
+        window.cancelAnimationFrame(editFocusFrame)
+      }
     }
   }, [
     document,
     layoutDocument,
     onNodeTextEdit,
+    onNodeEditStart,
+    onNodeToggleFold,
+    onNodeCreateChild,
+    onNodeWidthChange,
+    onNodeAutoWidth,
     selectedNodeIds,
     assetUrls,
     centerRequest,
+    editRequest,
     setEdges,
     setNodes,
   ])
 
   return (
     <div
+      ref={canvasRef}
       className="mind-canvas"
       role="application"
       aria-label="思维导图画布"
@@ -282,8 +321,12 @@ export function MindCanvas({
         maxZoom={2.4}
         nodesDraggable
         nodesConnectable={false}
+        nodesFocusable={false}
         selectionOnDrag
         panOnDrag={[1, 2]}
+        zoomOnScroll={!usesMacTrackpadGestures}
+        panOnScroll={usesMacTrackpadGestures}
+        panOnScrollMode={PanOnScrollMode.Free}
         proOptions={{ hideAttribution: true }}
       >
         <ViewportPortal>
@@ -338,13 +381,66 @@ export function MindCanvas({
   )
 }
 
+function focusRequestedNodeEditor(
+  canvas: HTMLDivElement | null,
+  nodeId: string,
+  isActive: () => boolean,
+  attempts = 180,
+): number | null {
+  if (!canvas || attempts <= 0) {
+    return null
+  }
+  return window.requestAnimationFrame(() => {
+    if (!isActive()) {
+      return
+    }
+    const nodeElement = Array.from(
+      canvas.querySelectorAll<HTMLElement>(".react-flow__node[data-id]"),
+    ).find((element) => element.dataset.id === nodeId)
+    const editor = nodeElement?.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="节点标题"]',
+    )
+    if (editor) {
+      if (document.activeElement === editor) {
+        return
+      }
+      editor.focus({ preventScroll: true })
+      if (document.activeElement === editor) {
+        editor.select()
+        return
+      }
+    }
+    focusRequestedNodeEditor(canvas, nodeId, isActive, attempts - 1)
+  })
+}
+
+function isMacPlatform(): boolean {
+  return typeof navigator !== "undefined" && /Mac/.test(
+    `${navigator.platform} ${navigator.userAgent}`,
+  )
+}
+
 function toFlowElements(
   document: MindDocument,
   layout: LayoutResult,
   selectedNodeIds: Set<string>,
   onNodeTextEdit?: (nodeId: string, value: string) => void,
+  onNodeEditStart?: (nodeId: string) => void,
+  onNodeToggleFold?: (nodeId: string) => void,
+  onNodeCreateChild?: (nodeId: string) => void,
+  onNodeWidthChange?: (nodeId: string, width: number) => void,
+  onNodeAutoWidth?: (nodeId: string) => void,
   assetUrls: Record<string, string> = {},
+  editRequest?: { nodeId: string; requestId: number },
 ): { nodes: MindFlowNode[]; edges: Edge[] } {
+  const directions = new Map<string, BranchDirection>()
+  for (const root of document.roots) {
+    directions.set(root.nodeId, root.layout === "balanced" ? "right" :
+      root.layout === "vertical-balanced" ? "down" : root.layout)
+  }
+  for (const edge of layout.edges) {
+    directions.set(edge.target, edge.direction ?? "right")
+  }
   const rootIds = new Set(document.roots.map((root) => root.nodeId))
   const childCounts = new Map<string, number>()
   for (const node of Object.values(document.nodes)) {
@@ -372,7 +468,7 @@ function toFlowElements(
         isRoot: isRootNode,
         folded: node.folded,
         childCount: childCounts.get(node.id) ?? 0,
-        shape: resolvedStyle.shape ?? (isRootNode ? "rounded-rectangle" : "text"),
+        shape: resolvedStyle.shape ?? "rounded-rectangle",
         image:
           node.image && imageAsset && imageUrl
             ? {
@@ -383,6 +479,21 @@ function toFlowElements(
               }
             : undefined,
         onTextEdit: onNodeTextEdit,
+        onEditStart: onNodeEditStart,
+        onCreateChild: onNodeCreateChild,
+        onToggleFold: onNodeToggleFold,
+        direction: directions.get(node.id) ?? "right",
+        backgroundColor: resolvedStyle.backgroundColor,
+        borderColor: resolvedStyle.borderColor,
+        textAlign: resolvedStyle.textAlign,
+        wrapText: resolvedStyle.wrapText,
+        editRequestId:
+          editRequest?.nodeId === node.id
+            ? editRequest.requestId
+            : undefined,
+        editingNodeId: editRequest?.nodeId,
+        onWidthChange: onNodeWidthChange,
+        onAutoWidth: onNodeAutoWidth,
       },
       style: {
         width: layoutNode.width,
@@ -394,10 +505,6 @@ function toFlowElements(
         textAlign: resolvedStyle.textAlign,
         ["--node-branch-color" as string]:
           resolvedStyle.branchColor ?? "#55b5dc",
-        ["--mind-node-background" as string]:
-          resolvedStyle.backgroundColor ?? "transparent",
-        ["--mind-node-border-color" as string]:
-          resolvedStyle.borderColor ?? "currentColor",
       },
     }
   })
@@ -407,6 +514,8 @@ function toFlowElements(
     const resolvedStyle = resolveNodeStyle(document, target.id)
     return {
       ...edge,
+      sourceHandle: edge.direction ?? "right",
+      targetHandle: edge.direction ?? "right",
       type: resolveBranchEdgeType(
         resolvedStyle.branchStyle ?? "curve",
       ),
@@ -553,20 +662,34 @@ export function branchDirectionForDrop(
 ): { branchId: string; direction: BranchDirection } | undefined {
   const branch = findRootBranch(document, nodeId)
   const rootLayout = branch ? layout?.nodes[branch.rootId] : undefined
+  const root = branch
+    ? document.roots.find((candidate) => candidate.nodeId === branch.rootId)
+    : undefined
   const nodeLayout = layout?.nodes[nodeId]
-  if (!branch || !rootLayout || !nodeLayout) {
+  if (!branch || !root || !rootLayout || !nodeLayout) {
     return undefined
   }
 
-  const nodeCenter = position.x + nodeLayout.width / 2
-  const rootCenter = rootLayout.position.x + rootLayout.width / 2
+  const vertical = root.layout === "down" || root.layout === "vertical-balanced"
+  const nodeCenter = vertical
+    ? position.y + nodeLayout.height / 2
+    : position.x + nodeLayout.width / 2
+  const rootCenter = vertical
+    ? rootLayout.position.y + rootLayout.height / 2
+    : rootLayout.position.x + rootLayout.width / 2
   const offset = nodeCenter - rootCenter
   const threshold = 48
   if (offset > threshold) {
-    return { branchId: branch.branchId, direction: "right" }
+    return {
+      branchId: branch.branchId,
+      direction: vertical ? "down" : "right",
+    }
   }
   if (offset < -threshold) {
-    return { branchId: branch.branchId, direction: "left" }
+    return {
+      branchId: branch.branchId,
+      direction: vertical ? "up" : "left",
+    }
   }
   return undefined
 }

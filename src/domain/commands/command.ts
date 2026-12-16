@@ -9,6 +9,7 @@ import type {
   NodeImage,
   RootTopic,
   SummaryRelation,
+  LayoutDirection,
 } from "../document/types"
 import { replaceDocumentSearchText } from "../document/textReplacement"
 
@@ -80,6 +81,11 @@ export type DocumentCommand =
       type: "root/move"
       nodeId: string
       position: { x: number; y: number }
+    }
+  | {
+      type: "root/set-layout"
+      nodeId: string
+      layout: LayoutDirection
     }
   | {
       type: "document/set-theme"
@@ -200,6 +206,21 @@ export function applyDocumentCommand(
       root.position = command.position
       return document
     }
+    case "root/set-layout": {
+      const root = document.roots.find(
+        (candidate) => candidate.nodeId === command.nodeId,
+      )
+      if (!root) {
+        throw new Error(`Root ${command.nodeId} does not exist`)
+      }
+      root.layout = command.layout
+      for (const node of Object.values(document.nodes)) {
+        if (node.parentId === root.nodeId) {
+          delete node.branchDirection
+        }
+      }
+      return document
+    }
     case "document/set-theme":
       document.theme = structuredClone(command.theme)
       return document
@@ -284,15 +305,35 @@ function applySetBranchDirection(
   if (!root) {
     throw new Error("Only a direct child of a root can have a branch direction")
   }
-  if (root.layout !== "balanced") {
+  const targetLayout = isVerticalDirection(direction)
+    ? "vertical-balanced"
+    : "balanced"
+  if (root.layout !== targetLayout) {
+    const previousDirection = uniformLayoutDirection(root.layout)
     for (const sibling of Object.values(document.nodes)) {
-      if (sibling.parentId === root.nodeId && !sibling.branchDirection) {
-        sibling.branchDirection = root.layout
+      if (
+        sibling.parentId === root.nodeId &&
+        !sibling.branchDirection &&
+        previousDirection
+      ) {
+        sibling.branchDirection = previousDirection
       }
     }
-    root.layout = "balanced"
+    root.layout = targetLayout
   }
   node.branchDirection = direction
+}
+
+function isVerticalDirection(direction: BranchDirection): boolean {
+  return direction === "up" || direction === "down"
+}
+
+function uniformLayoutDirection(
+  layout: LayoutDirection,
+): BranchDirection | undefined {
+  return layout === "left" || layout === "right" || layout === "down"
+    ? layout
+    : undefined
 }
 
 function applyCreateNode(
@@ -314,7 +355,7 @@ function applyCreateNode(
     return
   }
 
-  requireNode(document, node.parentId)
+  requireNode(document, node.parentId).folded = false
   const siblings = childrenOf(document, node.parentId)
   const insertionOrder = clampOrder(node.order, siblings.length)
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -184,6 +184,89 @@ describe("MindCanvas", () => {
     expect(onNodeTextEdit).toHaveBeenCalledWith("root-1", "产品\n路线")
   })
 
+  it("opens a requested node title editor after the node is laid out", async () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    const layout: LayoutResult = {
+      nodes: {
+        "root-1": {
+          id: "root-1",
+          position: { x: 100, y: 100 },
+          width: 112,
+          height: 38,
+        },
+      },
+      edges: [],
+    }
+
+    render(
+      <MindCanvas
+        document={document}
+        editRequest={{ nodeId: "root-1", requestId: 1 }}
+        layoutDocument={async () => layout}
+      />,
+    )
+
+    const editor = await screen.findByLabelText("节点标题")
+    await waitFor(() => expect(editor).toHaveFocus())
+    expect(editor.closest(".react-flow__node")).not.toHaveAttribute("tabindex")
+  })
+
+  it("keeps only the latest requested node in editing mode", async () => {
+    const document = createMindDocument({
+      documentId: "doc-1",
+      rootId: "root-1",
+    })
+    document.nodes.child = createMindNode({
+      id: "child",
+      parentId: "root-1",
+      text: "子主题",
+    })
+    const layout: LayoutResult = {
+      nodes: {
+        "root-1": {
+          id: "root-1",
+          position: { x: 100, y: 100 },
+          width: 112,
+          height: 38,
+        },
+        child: {
+          id: "child",
+          position: { x: 280, y: 100 },
+          width: 112,
+          height: 38,
+        },
+      },
+      edges: [],
+    }
+    const layoutDocument = async () => layout
+    const { rerender } = render(
+      <MindCanvas
+        document={document}
+        editRequest={{ nodeId: "root-1", requestId: 1 }}
+        layoutDocument={layoutDocument}
+      />,
+    )
+
+    expect(await screen.findByLabelText("节点标题")).toHaveValue("中心主题")
+
+    rerender(
+      <MindCanvas
+        document={document}
+        editRequest={{ nodeId: "child", requestId: 2 }}
+        layoutDocument={layoutDocument}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getAllByLabelText("节点标题")).toHaveLength(1)
+      expect(screen.getByLabelText("节点标题")).toHaveValue("子主题")
+    })
+    expect(screen.getByText("中心主题")).toBeInTheDocument()
+  })
+
   it("renders a visible association label between arbitrary nodes", async () => {
     const document = createMindDocument({
       documentId: "doc-1",
@@ -313,6 +396,7 @@ describe("MindCanvas", () => {
       width: 180,
     }
     document.nodes["root-1"].style.backgroundColor = "#ffdd73"
+    document.nodes["root-1"].style.textAlign = "left"
     const layout: LayoutResult = {
       nodes: {
         "root-1": {
@@ -344,6 +428,9 @@ describe("MindCanvas", () => {
     )
     expect(screen.getByText("中心主题").closest(".mind-node")).toHaveStyle({
       backgroundColor: "#ffdd73",
+    })
+    expect(screen.getByText("中心主题").closest(".mind-node")).toHaveStyle({
+      textAlign: "left",
     })
   })
 

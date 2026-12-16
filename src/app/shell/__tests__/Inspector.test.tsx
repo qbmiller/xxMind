@@ -65,6 +65,52 @@ describe("Inspector", () => {
     expect(onStyleChange).toHaveBeenCalledWith({ shape: "ellipse" })
   })
 
+  it("only offers bordered node shapes", () => {
+    render(
+      <Inspector
+        document={createMindDocument({
+          documentId: "doc-1",
+          rootId: "root-1",
+        })}
+        selectedNodeIds={["root-1"]}
+        onThemeChange={() => undefined}
+        onStyleChange={() => undefined}
+        onImageChange={() => undefined}
+      />,
+    )
+
+    expect(screen.getByRole("radio", { name: "圆角矩形" })).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "矩形" })).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "椭圆" })).toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: "纯文字" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: "下划线" })).not.toBeInTheDocument()
+  })
+
+  it("changes the selected root layout", async () => {
+    const user = userEvent.setup()
+    const onRootLayoutChange = vi.fn()
+    render(
+      <Inspector
+        document={createMindDocument({
+          documentId: "doc-1",
+          rootId: "root-1",
+        })}
+        selectedNodeIds={["root-1"]}
+        onThemeChange={() => undefined}
+        onStyleChange={() => undefined}
+        onImageChange={() => undefined}
+        onRootLayoutChange={onRootLayoutChange}
+      />,
+    )
+
+    await user.click(screen.getByRole("radio", { name: "上下对称" }))
+
+    expect(onRootLayoutChange).toHaveBeenCalledWith(
+      "root-1",
+      "vertical-balanced",
+    )
+  })
+
   it("changes the selected image position", async () => {
     const user = userEvent.setup()
     const document = createMindDocument({
