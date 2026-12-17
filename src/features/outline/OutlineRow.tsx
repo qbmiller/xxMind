@@ -19,7 +19,6 @@ interface OutlineRowProps {
   onSelect: () => void
   onEditStart: () => void
   onEditCommit: (value: string) => void
-  onEditCancel: () => void
   onFoldToggle: () => void
   onMoveUp: () => void
   onMoveDown: () => void
@@ -37,7 +36,6 @@ export function OutlineRow({
   onSelect,
   onEditStart,
   onEditCommit,
-  onEditCancel,
   onFoldToggle,
   onMoveUp,
   onMoveDown,
@@ -88,7 +86,6 @@ export function OutlineRow({
             <NodeTextEditor
               value={node.text.plainText}
               onCommit={onEditCommit}
-              onCancel={onEditCancel}
             />
           ) : (
             <span>{node.text.plainText || "未命名主题"}</span>

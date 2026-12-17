@@ -64,7 +64,6 @@ export function OutlineView({
             onCommand(editNodeText(node.id, value))
           }
         }}
-        onEditCancel={() => setEditingNodeId(null)}
         onFoldToggle={() => onCommand(setNodeFolded(node.id, !node.folded))}
         onMoveUp={() => onCommand(reorderNode(node.id, siblingIndex - 1))}
         onMoveDown={() => onCommand(reorderNode(node.id, siblingIndex + 1))}

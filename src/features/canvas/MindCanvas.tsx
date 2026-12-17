@@ -36,7 +36,7 @@ import {
   resolveBranchEdgeType,
   resolveNodeStyle,
 } from "../styles/styleResolver"
-import { MindNodeView, type MindNodeData } from "./MindNodeView"
+import { SingleSelectionContext, MindNodeView, type MindNodeData } from "./MindNodeView"
 import "./canvas.css"
 
 const nodeTypes: NodeTypes = {
@@ -240,6 +240,7 @@ export function MindCanvas({
         } as CSSProperties
       }
     >
+      <SingleSelectionContext.Provider value={nodes.filter((node) => node.selected).length === 1}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -377,6 +378,7 @@ export function MindCanvas({
         />
         <Controls showInteractive={false} position="bottom-left" />
       </ReactFlow>
+      </SingleSelectionContext.Provider>
     </div>
   )
 }
@@ -461,6 +463,9 @@ function toFlowElements(
       id: node.id,
       type: "mindNode",
       position: layoutNode.position,
+      // Keep the focused textarea visible while React Flow measures the new layout.
+      initialWidth: layoutNode.width,
+      initialHeight: layoutNode.height,
       draggable: true,
       selected: selectedNodeIds.has(node.id),
       data: {

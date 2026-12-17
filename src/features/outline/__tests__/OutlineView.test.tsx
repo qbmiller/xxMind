@@ -50,7 +50,7 @@ describe("OutlineView", () => {
     const editor = screen.getByRole("textbox", { name: "节点标题" })
     await user.clear(editor)
     await user.type(editor, "同步后的标题")
-    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true })
+    fireEvent.keyDown(editor, { key: "Enter" })
 
     await waitFor(() => {
       expect(screen.getByRole("status", { name: "画布标题" })).toHaveTextContent(

@@ -178,8 +178,8 @@ describe("MindCanvas", () => {
     fireEvent.doubleClick(await screen.findByText("中心主题"))
     const editor = screen.getByLabelText("节点标题")
     await user.clear(editor)
-    await user.type(editor, "产品{Enter}路线")
-    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true })
+    await user.type(editor, "产品{Control>}{Enter}{/Control}路线")
+    fireEvent.keyDown(editor, { key: "Enter" })
 
     expect(onNodeTextEdit).toHaveBeenCalledWith("root-1", "产品\n路线")
   })

@@ -77,7 +77,7 @@ describe("document import workflow", () => {
     const editor = screen.getByLabelText("节点标题")
     await user.clear(editor)
     await user.type(editor, "未保存编辑")
-    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true })
+    fireEvent.keyDown(editor, { key: "Enter" })
     await screen.findByText("未保存编辑")
 
     const input = screen.getByLabelText("选择要导入的文档")
@@ -168,7 +168,7 @@ describe("document import workflow", () => {
     const editor = screen.getByLabelText("节点标题")
     await user.clear(editor)
     await user.type(editor, "读取期间编辑")
-    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true })
+    fireEvent.keyDown(editor, { key: "Enter" })
 
     await act(async () => {
       slowText.resolve("# 不应覆盖\n")

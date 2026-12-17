@@ -7,6 +7,7 @@ import {
   ZoomOut,
 } from "lucide-react"
 import type { DocumentViewState } from "../../domain/document/types"
+import { newlineOptions, useNewlineShortcut } from "../../features/editor/newlineShortcut"
 
 interface ViewMenuProps {
   mode: DocumentViewState["mode"]
@@ -14,6 +15,7 @@ interface ViewMenuProps {
 }
 
 export function ViewMenu({ mode, onModeChange }: ViewMenuProps) {
+  const { modifier, setModifier } = useNewlineShortcut()
   return (
     <div className="view-menu" role="menu" aria-label="视图菜单">
       <p className="view-menu__label">视图</p>
@@ -55,6 +57,21 @@ export function ViewMenu({ mode, onModeChange }: ViewMenuProps) {
         <span>查找</span>
         <kbd>⌘F</kbd>
       </button>
+      <span className="view-menu__separator" aria-hidden="true" />
+      <p className="view-menu__label">节点标题换行</p>
+      {newlineOptions.map(({ key, label }) => (
+        <button
+          key={key}
+          className="view-menu__item"
+          type="button"
+          role="menuitemradio"
+          aria-checked={modifier === key}
+          onClick={() => setModifier(key)}
+        >
+          {modifier === key ? <Check size={15} aria-hidden="true" /> : <i />}
+          <span>{label}</span>
+        </button>
+      ))}
     </div>
   )
 }

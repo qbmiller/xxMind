@@ -114,6 +114,13 @@
   background: rgba(255, 255, 255, 0.74);
 }
 
+.mind-node .node-text-editor[data-standby] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .mind-node__actions {
   position: absolute;
   display: flex;

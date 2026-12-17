@@ -72,7 +72,7 @@ pnpm tauri build
 - `Cmd/Ctrl+Shift+Z`：重做
 - `Cmd/Ctrl+S`：保存文档
 
-节点文本编辑时，普通 `Enter` 插入换行，`Cmd/Ctrl+Enter` 提交编辑。
+编辑节点标题时，按 `Enter` 或 `Esc` 确认修改，默认按 `Control + Enter` 换行。在左上角「切换视图 → 节点标题换行」中可改为 `Shift + Enter` 或 `Command + Enter`。设置保存在本机，画布和大纲共用。
 
 导入入口位于顶部工具栏，单个文本导入文件最大为 8 MB。导出功能支持整张画布或已选节点；离线 HTML 会将查看器和资源一并写入所选目录。
 

@@ -1,37 +1,53 @@
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react"
+import { useNewlineShortcut } from "./newlineShortcut"
 
 interface NodeTextEditorProps {
   value: string
   onCommit: (value: string) => void
-  onCancel?: () => void
+  standby?: boolean
+  onTyping?: () => void
   onCreateChild?: () => void
 }
 
 export function NodeTextEditor({
   value,
   onCommit,
-  onCancel,
+  standby = false,
+  onTyping,
   onCreateChild,
 }: NodeTextEditorProps) {
   const [draft, setDraft] = useState(value)
   const editorRef = useRef<HTMLTextAreaElement>(null)
+  const typing = useRef(false)
   const finished = useRef(false)
   const interacted = useRef(false)
   const focusSettled = useRef(false)
   const blurFrame = useRef<number | undefined>(undefined)
 
-  useEffect(() => {
-    setDraft(value)
+  useLayoutEffect(() => {
+    const editor = editorRef.current
+    if (standby) {
+      typing.current = false
+      setDraft(value)
+      if (document.activeElement === document.body) {
+        editor?.focus({ preventScroll: true })
+      }
+      return
+    }
+    // Keep the same textarea and selection through the first IME composition.
     finished.current = false
-    interacted.current = false
-    focusSettled.current = false
-    editorRef.current?.focus()
-    editorRef.current?.select()
+    interacted.current = typing.current
+    focusSettled.current = typing.current
+    if (!typing.current) {
+      setDraft(value)
+      editor?.focus({ preventScroll: true })
+      editor?.select()
+    }
     // React Flow focuses the selected node as it finishes mounting. Defer the
     // focus restoration so that selection cannot immediately blur and close a
     // newly-created node editor.
@@ -54,7 +70,7 @@ export function NodeTextEditor({
         window.cancelAnimationFrame(blurFrame.current)
       }
     }
-  }, [value])
+  }, [standby, value])
 
   const commit = () => {
     if (finished.current) {
@@ -65,12 +81,18 @@ export function NodeTextEditor({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      event.stopPropagation()
+      return
+    }
+    if (standby) {
+      return
+    }
     interacted.current = true
     event.stopPropagation()
     if (event.key === "Escape") {
       event.preventDefault()
-      finished.current = true
-      onCancel?.()
+      commit()
       return
     }
     if (event.key === "Tab" && !event.shiftKey) {
@@ -79,9 +101,17 @@ export function NodeTextEditor({
       onCreateChild?.()
       return
     }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "Enter") {
       event.preventDefault()
-      commit()
+      const { modifier } = useNewlineShortcut.getState()
+      const modifiers = [event.ctrlKey, event.shiftKey, event.metaKey, event.altKey]
+      if (event[modifier] && modifiers.filter(Boolean).length === 1) {
+        const editor = event.currentTarget
+        editor.setRangeText("\n", editor.selectionStart, editor.selectionEnd, "end")
+        setDraft(editor.value)
+      } else {
+        commit()
+      }
     }
   }
 
@@ -89,9 +119,11 @@ export function NodeTextEditor({
     <textarea
       ref={editorRef}
       className="node-text-editor nodrag nopan"
-      aria-label="节点标题"
+      aria-label={standby ? "输入以替换节点标题" : "节点标题"}
+      data-standby={standby || undefined}
+      tabIndex={standby ? -1 : undefined}
       rows={Math.max(1, Math.min(5, draft.split("\n").length))}
-      value={draft}
+      value={standby ? "" : draft}
       onKeyDown={handleKeyDown}
       onFocus={() => {
         if (blurFrame.current !== undefined) {
@@ -100,6 +132,9 @@ export function NodeTextEditor({
         }
       }}
       onBlur={() => {
+        if (standby) {
+          return
+        }
         const focusWasSettling = !focusSettled.current
         blurFrame.current = window.requestAnimationFrame(() => {
           blurFrame.current = undefined
@@ -118,6 +153,10 @@ export function NodeTextEditor({
         event.stopPropagation()
       }}
       onChange={(event) => {
+        if (standby) {
+          typing.current = true
+          onTyping?.()
+        }
         interacted.current = true
         setDraft(event.currentTarget.value)
       }}

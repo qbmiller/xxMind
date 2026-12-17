@@ -4,7 +4,7 @@ import {
   Position,
   type NodeProps,
 } from "@xyflow/react"
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { Minus, Plus } from "lucide-react"
 import type { BranchDirection, ImagePosition } from "../../domain/document/types"
 import { ImageNodeContent } from "../assets/ImageNodeContent"
@@ -37,6 +37,8 @@ export interface MindNodeData extends Record<string, unknown> {
   onAutoWidth?: (nodeId: string) => void
 }
 
+export const SingleSelectionContext = createContext(false)
+
 const ports = [
   ["right", Position.Right, Position.Left],
   ["left", Position.Left, Position.Right],
@@ -45,6 +47,7 @@ const ports = [
 ] as const
 
 export function MindNodeView({ id, data, selected }: NodeProps) {
+  const singleSelection = useContext(SingleSelectionContext)
   const nodeData = data as MindNodeData
   const [editing, setEditing] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -65,18 +68,24 @@ export function MindNodeView({ id, data, selected }: NodeProps) {
       setEditing(true)
     }
   }, [nodeData.editRequestId])
-  const textContent = editing ? (
-    <NodeTextEditor
-      value={nodeData.label}
-      onCommit={(value) => {
-        setEditing(false)
-        nodeData.onTextEdit?.(id, value)
-      }}
-      onCancel={() => setEditing(false)}
-      onCreateChild={() => nodeData.onCreateChild?.(id)}
-    />
-  ) : (
-    <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+  const textContent = (
+    <>
+      {editing || (selected && singleSelection) ? (
+        <NodeTextEditor
+          value={nodeData.label}
+          standby={!editing}
+          onTyping={() => setEditing(true)}
+          onCommit={(value) => {
+            setEditing(false)
+            nodeData.onTextEdit?.(id, value)
+          }}
+          onCreateChild={() => nodeData.onCreateChild?.(id)}
+        />
+      ) : null}
+      {!editing && (
+        <span className="mind-node__label">{nodeData.label || "未命名主题"}</span>
+      )}
+    </>
   )
 
   return (
@@ -94,6 +103,11 @@ export function MindNodeView({ id, data, selected }: NodeProps) {
         backgroundColor: nodeData.backgroundColor,
         borderColor: nodeData.borderColor,
         textAlign: nodeData.textAlign,
+      }}
+      onClick={(event) => {
+        event.currentTarget.querySelector<HTMLTextAreaElement>(
+          "textarea[data-standby]",
+        )?.focus({ preventScroll: true })
       }}
       onDoubleClick={(event) => {
         event.stopPropagation()

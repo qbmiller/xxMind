@@ -4,17 +4,28 @@ import { describe, expect, it, vi } from "vitest"
 import { NodeTextEditor } from "../NodeTextEditor"
 
 describe("NodeTextEditor", () => {
-  it("keeps plain Enter as a newline and commits with Cmd+Enter", async () => {
+  it("leaves Escape to the IME during composition and commits after it ends", () => {
+    const onCommit = vi.fn()
+    render(<NodeTextEditor value="主题" onCommit={onCommit} />)
+    const editor = screen.getByLabelText("节点标题")
+    fireEvent.keyDown(editor, { key: "Escape", isComposing: true })
+    expect(onCommit).not.toHaveBeenCalled()
+    fireEvent.change(editor, { target: { value: "项目计划" } })
+    fireEvent.keyDown(editor, { key: "Escape" })
+    expect(onCommit).toHaveBeenCalledWith("项目计划")
+  })
+
+  it("inserts a newline with Control+Enter and commits with Enter", async () => {
     const user = userEvent.setup()
     const onCommit = vi.fn()
     render(<NodeTextEditor value="主题" onCommit={onCommit} />)
     const editor = screen.getByRole("textbox", { name: "节点标题" })
 
     await user.clear(editor)
-    await user.type(editor, "第一行{Enter}第二行")
+    await user.type(editor, "第一行{Control>}{Enter}{/Control}第二行")
     expect(onCommit).not.toHaveBeenCalled()
 
-    fireEvent.keyDown(editor, { key: "Enter", metaKey: true })
+    fireEvent.keyDown(editor, { key: "Enter" })
 
     expect(onCommit).toHaveBeenCalledWith("第一行\n第二行")
   })

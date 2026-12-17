@@ -782,7 +782,10 @@ export function App() {
               void attachImageFiles(files).catch(() => undefined)
             }}
             onNodeTextEdit={(nodeId, value) => {
-              store.getState().execute(editNodeText(nodeId, value))
+              setEditRequest((current) => current?.nodeId === nodeId ? undefined : current)
+              if (store.getState().document.nodes[nodeId]?.text.plainText !== value) {
+                store.getState().execute(editNodeText(nodeId, value))
+              }
             }}
             onNodeEditStart={(nodeId) => {
               editRequestId.current += 1
@@ -1061,6 +1064,9 @@ function equalNodeIds(left: string[], right: string[]): boolean {
 }
 
 function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (target instanceof HTMLTextAreaElement && target.hasAttribute("data-standby")) {
+    return false
+  }
   return (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
