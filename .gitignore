@@ -12,3 +12,4 @@ coverage/
 *.tsbuildinfo
 .playwright-cli/
 output/playwright/
+ref/
